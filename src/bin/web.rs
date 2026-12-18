@@ -2,12 +2,8 @@
 fn main() {
     let keep: extern "C" fn(f32) -> i32 = tinytri::apps::freetri::web::tt_freetri_frame;
     std::hint::black_box(keep);
-    let keep3d: extern "C" fn(f32) -> i32 = tinytri::apps::tinyblend::tt_tinyblend_frame;
+    let keep3d: extern "C" fn(f32) -> i32 = tinytri::apps::tinycube::tt_tinycube_frame;
     std::hint::black_box(keep3d);
-    let keep_import: extern "C" fn(*const u8, usize) -> i32 = tinytri::apps::tinyblend::tt_import;
-    std::hint::black_box(keep_import);
-    let keep_alloc: extern "C" fn(usize) -> *mut u8 = tinytri::apps::tinyblend::tt_alloc;
-    std::hint::black_box(keep_alloc);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

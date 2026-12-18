@@ -40,58 +40,36 @@
   <div class="bar">
     <div class="tabs">
       <button id="b2d" class="on" type="button">freetri · 2d</button>
-      <button id="b3d" type="button">tinyblend · 3d</button>
+      <button id="b3d" type="button">tinycube · 3d</button>
     </div>
-    <div class="tabs">
-      <button id="bimport" type="button" hidden>import obj</button>
-      <input id="file" type="file" accept=".obj,text/plain" hidden>
-    </div>
+    <span class="hint">runs in wasm · no dependencies</span>
   </div>
   <div id="wrap"><canvas id="c" width="1280" height="720" tabindex="0"></canvas></div>
   <div class="hint">
     <span id="hint">freetri · a d / arrows move · space jump · r reset</span>
-    <span>runs in wasm · no dependencies</span>
   </div>
   <div id="err"></div>
 </main>
 <footer><span>MIT · 07ryzx</span><span>software renderer</span></footer>
-<script src="../web/tinytri.js"></script>
+<script src="../web/tinytri.js?v=6"></script>
 <script>
 (() => {
   const b2d = document.getElementById('b2d');
   const b3d = document.getElementById('b3d');
-  const bimport = document.getElementById('bimport');
-  const file = document.getElementById('file');
   const hint = document.getElementById('hint');
-  const err = document.getElementById('err');
   const c2d = 'freetri · a d / arrows move · space jump · r reset';
-  const c3d = 'tinyblend · tab mode · h help · rmb orbit · mmb pan · wheel zoom · o export';
+  const c3d = 'tinycube · rotating lit cube · software rasterizer';
   function pick(name) {
-    const is3d = name === 'tinyblend';
+    const is3d = name === 'tinycube';
     b2d.classList.toggle('on', !is3d);
     b3d.classList.toggle('on', is3d);
-    bimport.hidden = !is3d;
     hint.textContent = is3d ? c3d : c2d;
     if (window.tinytri) window.tinytri.setDemo(name);
   }
   b2d.onclick = () => pick('freetri');
-  b3d.onclick = () => pick('tinyblend');
-  bimport.onclick = () => file.click();
-  file.onchange = async () => {
-    const f = file.files && file.files[0];
-    if (!f) return;
-    err.textContent = '';
-    try {
-      const text = await f.text();
-      const ok = window.tinytri && window.tinytri.importObj(text);
-      if (!ok) err.textContent = 'import failed: bad obj file';
-    } catch (e) {
-      err.textContent = 'import failed: ' + e.message;
-    }
-    file.value = '';
-  };
+  b3d.onclick = () => pick('tinycube');
   const want = new URLSearchParams(location.search).get('demo');
-  pick(want === 'tinyblend' ? 'tinyblend' : 'freetri');
+  pick(want === 'tinycube' ? 'tinycube' : 'freetri');
 })();
 </script>
 </body>

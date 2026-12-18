@@ -14,7 +14,7 @@ const PLAYER_H: f32 = 38.0;
 const RUN_SPEED: f32 = 330.0;
 const ACCEL_GROUND: f32 = 3000.0;
 const ACCEL_AIR: f32 = 2300.0;
-const FRICTION: f32 = 3600.0;
+const AIR_DRAG: f32 = 1400.0;
 const GRAVITY: f32 = 2200.0;
 const JUMP_VEL: f32 = -780.0;
 const COYOTE: f32 = 0.1;
@@ -119,13 +119,16 @@ impl Game {
 
     fn advance(&mut self, dt: f32, input: Input) {
         let dt = dt.clamp(0.0, 0.1);
+        if input.jump_pressed {
+            self.player.jump_buffer = JUMP_BUFFER;
+        }
         self.prev_pos = (self.player.x, self.player.y);
         self.acc += dt;
         let mut steps = 0usize;
-        let mut pressed_left = input.jump_pressed;
+        let mut press = input.jump_pressed;
         while self.acc >= STEP && steps < 12 {
-            let sub = Input { jump_pressed: pressed_left, ..input };
-            pressed_left = false;
+            let sub = Input { jump_pressed: press, ..input };
+            press = false;
             self.step(STEP, sub);
             self.acc -= STEP;
             steps += 1;
@@ -153,15 +156,16 @@ impl Game {
                 p.vx = p.vx.signum() * RUN_SPEED;
             }
         } else if p.on_ground {
-            let decel = FRICTION * dt;
-            p.vx = if p.vx.abs() <= decel { 0.0 } else { p.vx - p.vx.signum() * decel };
+            p.vx = 0.0;
+        } else {
+            let drag = AIR_DRAG * dt;
+            p.vx = if p.vx.abs() <= drag { 0.0 } else { p.vx - p.vx.signum() * drag };
         }
 
         if input.jump_pressed {
             p.jump_buffer = JUMP_BUFFER;
-        } else {
-            p.jump_buffer = (p.jump_buffer - dt).max(0.0);
         }
+        p.jump_buffer = (p.jump_buffer - dt).max(0.0);
         p.coyote = if p.on_ground { COYOTE } else { (p.coyote - dt).max(0.0) };
         if p.jump_buffer > 0.0 && p.coyote > 0.0 {
             p.vy = JUMP_VEL;

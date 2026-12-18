@@ -1,2 +1,2 @@
 pub mod freetri;
-pub mod tinyblend;
+pub mod tinycube;

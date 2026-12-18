@@ -1,4 +1,5 @@
 (() => {
+  const V = '6';
   const BASE = new URL('.', document.currentScript.src);
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -66,24 +67,6 @@
   let api = null;
   let current = 'freetri';
 
-  function save(namePtr, nameLen, dataPtr, dataLen) {
-    try {
-      const mem = new Uint8Array(api.memory.buffer);
-      const name = new TextDecoder().decode(mem.subarray(namePtr, namePtr + nameLen));
-      const data = mem.slice(dataPtr, dataPtr + dataLen);
-      const url = URL.createObjectURL(new Blob([data], { type: 'text/plain' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-      if (err) err.textContent = 'save failed: ' + e.message;
-    }
-  }
-
   const imports = {
     tinytri: {
       tt_present(ptr, w, h) {
@@ -108,34 +91,18 @@
       tt_wheel: () => { const w = wheel; wheel = 0; return w; },
       tt_canvas_w: () => W,
       tt_canvas_h: () => H,
-      tt_save: save,
     },
   };
 
-  const demo = {
+  window.tinytri = {
     setDemo(name) {
-      if (name !== 'freetri' && name !== 'tinyblend') return;
-      current = name;
-    },
-    importObj(text) {
-      if (!api) return false;
-      const bytes = new TextEncoder().encode(text);
-      if (bytes.length === 0 || bytes.length > 32 * 1024 * 1024) return false;
-      const ptr = api.tt_alloc(bytes.length);
-      if (!ptr) return false;
-      new Uint8Array(api.memory.buffer, ptr, bytes.length).set(bytes);
-      try {
-        return api.tt_import(ptr, bytes.length) === 1;
-      } catch (_) {
-        return false;
-      }
+      if (name === 'freetri' || name === 'tinycube') current = name;
     },
     get demo() { return current; },
   };
-  window.tinytri = demo;
 
   async function start() {
-    const url = new URL('tinytri_web.wasm', BASE).href;
+    const url = new URL('tinytri_web.wasm?v=' + V, BASE).href;
     let inst;
     try {
       inst = await WebAssembly.instantiateStreaming(fetch(url), imports);
@@ -150,11 +117,8 @@
       const dt = Math.min(50, now - last);
       last = now;
       try {
-        if (current === 'tinyblend') {
-          api.tt_tinyblend_frame(dt);
-        } else {
-          api.tt_freetri_frame(dt);
-        }
+        if (current === 'tinycube') api.tt_tinycube_frame(dt);
+        else api.tt_freetri_frame(dt);
       } catch (e) {
         if (err) err.textContent = String(e);
         throw e;

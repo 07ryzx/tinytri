@@ -9,8 +9,8 @@ name = "tinytri"
 path = "src/lib.rs"
 
 [[bin]]
-name = "tinyblend"
-path = "src/bin/tinyblend.rs"
+name = "tinycube"
+path = "src/bin/tinycube.rs"
 
 [[bin]]
 name = "freetri"

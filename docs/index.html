@@ -72,7 +72,7 @@
       <button role="tab" aria-selected="true" data-tab="overview">overview</button>
       <button role="tab" aria-selected="false" data-tab="start">quick start</button>
       <button role="tab" aria-selected="false" data-tab="freetri">freetri</button>
-      <button role="tab" aria-selected="false" data-tab="tinyblend">tinyblend</button>
+      <button role="tab" aria-selected="false" data-tab="tinycube">tinycube</button>
       <button role="tab" aria-selected="false" data-tab="2d">2d api</button>
       <button role="tab" aria-selected="false" data-tab="3d">3d api</button>
       <button role="tab" aria-selected="false" data-tab="window">window</button>
@@ -93,7 +93,7 @@
     <div class="card"><h4>3d renderer</h4><p>Row-major matrices, look-at + perspective camera, near-plane clipping, backface culling, z-buffer, textured + shader materials.</p></div>
     <div class="card"><h4>window</h4><p>Windowed (locked or resizable), maximized, borderless, fullscreen, always-on-top. GDI and OpenGL 1.1 presenters.</p></div>
     <div class="card"><h4>freetri</h4><p>Plain 1280x720 2D platformer: flat blocks, a finite 3200 px level, fixed-step run and jump physics, render interpolation, reset on fall.</p></div>
-    <div class="card"><h4>tinyblend</h4><p>Blender-lite 3D tool at 1280x720: primitives, vertex edit, extrude, subdivide, sculpt, color/texture/shading, 2-bone rig, pose, keyframes, OBJ import/export.</p></div>
+    <div class="card"><h4>tinycube</h4><p>1280x720 3D demo: a lit cube rotating on two axes, gradient sky, smoothed fps counter.</p></div>
     <div class="card"><h4>web</h4><p>Both apps compiled to one <code>wasm32-unknown-unknown</code> module, switched on <code>/webplay/</code> by a small JS shim with a virtual-key input map.</p></div>
     <div class="card"><h4>host</h4><p><code>web.exe</code> serves the homepage, <code>/webplay/</code>, shim, wasm and docs from embedded bytes on <code>127.0.0.1:6787</code>.</p></div>
   </div>
@@ -101,7 +101,7 @@
 <pre><code>Cargo.toml
 LICENSE                    MIT
 README.md                  project overview
-index.html                 minimal homepage
+index.html                 homepage
 webplay/index.html         browser play page (2d + 3d)
 docs/index.html            this documentation
 src/lib.rs                 module wiring and re-exports
@@ -116,9 +116,9 @@ src/win32/present.rs       GDI DIB and OpenGL presenters
 src/win32/mod.rs           Win32 window, input, mode switching
 src/wasm.rs                browser Window implementation
 src/apps/freetri.rs        platformer logic, wasm export, unit tests
-src/apps/tinyblend/        app, scene/rig/animation, obj io
+src/apps/tinycube.rs       rotating cube app, wasm export
 src/bin/freetri.rs         native platformer entry
-src/bin/tinyblend.rs       native tinyblend entry
+src/bin/tinycube.rs        native cube entry
 src/bin/web.rs             wasm entry and native host on port 6787
 tests/engine.rs            headless renderer tests
 web/                       tinytri.js, tinytri_web.wasm, build.ps1</code></pre>
@@ -132,7 +132,7 @@ web/                       tinytri.js, tinytri_web.wasm, build.ps1</code></pre>
 <pre><code>cargo build --release</code></pre>
   <h3>run</h3>
 <pre><code>cargo run --release --bin freetri
-cargo run --release --bin tinyblend
+cargo run --release --bin tinycube
 cargo run --release --bin web</code></pre>
   <h3>test</h3>
 <pre><code>cargo test --release</code></pre>
@@ -140,7 +140,7 @@ cargo run --release --bin web</code></pre>
   <p>Every demo reads <code>TINYTRI_FRAMES</code>; when set to a positive integer the loop exits after that many presented frames and returns 0.</p>
 <pre><code>$env:TINYTRI_FRAMES="30"
 .\target\release\freetri.exe
-.\target\release\tinyblend.exe
+.\target\release\tinycube.exe
 Remove-Item Env:TINYTRI_FRAMES</code></pre>
   <h3>release profile</h3>
   <table>
@@ -155,9 +155,9 @@ Remove-Item Env:TINYTRI_FRAMES</code></pre>
   <table>
     <tr><th>Artifact</th><th>Notes</th></tr>
     <tr><td><code>freetri.exe</code></td><td>1280x720 2D framebuffer 3.69 MB</td></tr>
-    <tr><td><code>tinyblend.exe</code></td><td>1280x720 3D color + f32 depth buffers 7.38 MB</td></tr>
+    <tr><td><code>tinycube.exe</code></td><td>1280x720 3D color + f32 depth buffers 7.38 MB</td></tr>
     <tr><td><code>web.exe</code></td><td>hosts the embedded site, webplay, docs, shim and wasm on port 6787</td></tr>
-    <tr><td><code>web/tinytri_web.wasm</code></td><td>both freetri and tinyblend plus the renderer</td></tr>
+    <tr><td><code>web/tinytri_web.wasm</code></td><td>both freetri and tinycube plus the renderer</td></tr>
   </table>
 </section>
 
@@ -178,12 +178,13 @@ Remove-Item Env:TINYTRI_FRAMES</code></pre>
     <tr><th>Constant</th><th>Value</th><th>Role</th></tr>
     <tr><td><code>RUN_SPEED</code></td><td>330 px/s</td><td>Horizontal speed cap.</td></tr>
     <tr><td><code>ACCEL_GROUND</code> / <code>ACCEL_AIR</code></td><td>3000 / 2300 px/s&sup2;</td><td>Horizontal acceleration while grounded or airborne.</td></tr>
-    <tr><td><code>FRICTION</code></td><td>3600 px/s&sup2;</td><td>Ground deceleration when no direction is held; stops in one or two 120 Hz ticks, no sliding.</td></tr>
+    <tr><td><code>AIR_DRAG</code></td><td>1400 px/s&sup2;</td><td>Horizontal deceleration in air when no direction is held.</td></tr>
     <tr><td><code>GRAVITY</code></td><td>2200 px/s&sup2;</td><td>Downward acceleration, terminal fall speed 1400 px/s.</td></tr>
     <tr><td><code>JUMP_VEL</code></td><td>-780 px/s</td><td>Initial jump velocity; released early, upward speed is cut faster.</td></tr>
     <tr><td><code>COYOTE</code> / <code>JUMP_BUFFER</code></td><td>0.10 / 0.12 s</td><td>Grace windows for jumping just after leaving a ledge or just before landing.</td></tr>
     <tr><td><code>STEP</code></td><td>1/120 s</td><td>Fixed sub-step; up to 12 sub-steps per frame, delta clamped to 100 ms, render interpolated with <code>alpha</code>.</td></tr>
   </table>
+  <p>Releasing direction on the ground sets horizontal velocity to zero immediately, so the player stops without sliding. Releasing in the air applies <code>AIR_DRAG</code>.</p>
   <h3>level</h3>
   <ul>
     <li>World width 3200 px, ground line <code>GROUND_Y</code> = 560, player 26x38 px.</li>
@@ -198,50 +199,23 @@ Remove-Item Env:TINYTRI_FRAMES</code></pre>
 cargo test --release jump_lifts_off_ground
 cargo test --release grounded_at_sixty_hz_frames
 cargo test --release release_stops_without_sliding</code></pre>
-  <p>Also verified in Node against the compiled wasm: holding right runs, releasing stops within one rendered frame, and pressing space lifts the player out of the scanned rows within 4 frames.</p>
 </section>
 
-<section class="tab" id="tab-tinyblend">
-  <h2>tinyblend</h2>
-  <p class="lead">A blender-lite 3D tool built on <code>Renderer3D</code>, rendered at 1280x720. Dark UI panels: top bar with mode/object/frame/fps, left mode and key list, right object list and properties, bottom 120-frame timeline.</p>
-  <h3>modes</h3>
-  <table>
-    <tr><th>Mode</th><th>Keys</th><th>Action</th></tr>
-    <tr><td rowspan="5">object</td><td><kbd>1</kbd>..<kbd>5</kbd></td><td>Add cube / sphere / cylinder / cone / plane.</td></tr>
-    <tr><td>left drag</td><td>Select and move the object in the view plane.</td></tr>
-    <tr><td><kbd>A</kbd> <kbd>D</kbd>, <kbd>Q</kbd> <kbd>E</kbd>, <kbd>[</kbd> <kbd>]</kbd></td><td>Rotate around y, move up/down, scale.</td></tr>
-    <tr><td><kbd>C</kbd> <kbd>X</kbd> <kbd>F</kbd></td><td>Duplicate, delete, frame selection.</td></tr>
-    <tr><td><kbd>V</kbd> <kbd>T</kbd> <kbd>Z</kbd> <kbd>B</kbd></td><td>Cycle color, texture (solid/checker/stripes/dots), shading (solid/unlit/wire), add 2-bone rig with auto vertex binding.</td></tr>
-    <tr><td rowspan="2">edit</td><td>left drag</td><td>Pick and drag a vertex; selection shown with dots (accent when selected).</td></tr>
-    <tr><td><kbd>E</kbd> <kbd>S</kbd> <kbd>X</kbd></td><td>Extrude face under cursor, subdivide whole mesh, delete selected vertex.</td></tr>
-    <tr><td rowspan="2">sculpt</td><td>left drag</td><td>Brush circle follows pointer; pushes vertices along normals (inflate) or grabs them (grab).</td></tr>
-    <tr><td><kbd>Z</kbd>, <kbd>[</kbd> <kbd>]</kbd></td><td>Switch inflate/grab, brush radius 20..180 px.</td></tr>
-    <tr><td rowspan="2">pose</td><td>left drag</td><td>Pick a bone and rotate it; children inherit the rotation.</td></tr>
-    <tr><td><kbd>A</kbd> <kbd>D</kbd> <kbd>X</kbd></td><td>Rotate selected bone, reset all bone angles.</td></tr>
-  </table>
-  <h3>camera and timeline</h3>
+<section class="tab" id="tab-tinycube">
+  <h2>tinycube</h2>
+  <p class="lead">A rotating 3D cube rendered at 1280x720 through <code>Renderer3D</code>. Gradient sky, lambert-shaded cube on two axes, smoothed fps counter, lowercase hud.</p>
+  <h3>behaviour</h3>
   <ul>
-    <li>Right-drag orbit, middle-drag pan, wheel zoom; camera parameters ease toward targets each frame.</li>
-    <li><kbd>Space</kbd> play/pause, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> scrub frames 1..120, click/drag timeline to scrub, <kbd>I</kbd> insert keyframe for the selected object (smoothstep interpolation between keys).</li>
-    <li><kbd>H</kbd> toggles the help overlay, <kbd>G</kbd> toggles the world grid, <kbd>Tab</kbd> cycles modes, <kbd>O</kbd> exports OBJ.</li>
-    <li>Right panel: click object rows to select; click color box, texture row or shade row of the selected object to cycle values.</li>
+    <li>Cube mesh from <code>Mesh::cube(1.0)</code>; model matrix is <code>rotation_y(angle) * rotation_x(angle * 0.55)</code>; angle advances at 0.85 rad/s with dt clamped to 0.1 s.</li>
+    <li>Camera at <code>(0, 1.25, 4.8)</code> looking at the origin.</li>
+    <li>Sky is a vertical lerp from <code>rgb(12, 14, 26)</code> to <code>rgb(46, 38, 78)</code>.</li>
+    <li>Hud: title <code>tinycube</code>, <code>esc to quit</code>, smoothed <code>fps N</code>, and <code>software raster  z-buffer  flat shading</code>.</li>
+    <li>Native pacing: fixed 60 Hz via <code>wait_frame</code>. No interaction beyond <kbd>Esc</kbd>.</li>
   </ul>
-  <h3>obj import / export</h3>
-  <ul>
-    <li>Export writes every object's deformed, world-transformed vertices and triangulated faces as <code>o name</code>, <code>v x y z</code>, <code>f a b c</code>.</li>
-    <li>Native: <code>tinyblend file.obj</code> imports at startup; <code>O</code> writes <code>tinyblend.obj</code> to the working directory.</li>
-    <li>Web: <code>import obj</code> button on <code>/webplay/</code> loads a file into the running wasm app; <code>O</code> triggers a download via <code>tt_save</code>.</li>
-    <li>Import accepts positive and negative face indices, <code>v/vt/vn</code> slash forms, fans quads/polygons into triangles, rejects non-finite coordinates and out-of-range indices, caps files at 32 MiB.</li>
-  </ul>
-  <h3>module layout</h3>
-<pre><code>src/apps/tinyblend/mod.rs      App state, input, picking, sculpt, render, UI, wasm exports
-src/apps/tinyblend/scene.rs    MeshData primitives and edits, Object, Rig, Key, sampling
-src/apps/tinyblend/obj.rs      OBJ export and import</code></pre>
-  <h3>tests</h3>
-<pre><code>cargo test --release obj_roundtrip_keeps_geometry
-cargo test --release rig_bone_angle_moves_bound_vertices
-cargo test --release extrude_adds_three_verts_and_six_tris
-cargo test --release keyframes_interpolate</code></pre>
+  <h3>wasm entry</h3>
+<pre><code>#[no_mangle]
+pub extern "C" fn tt_tinycube_frame(dt_ms: f32) -&gt; i32</code></pre>
+  <p>Lazily creates the window and app on first call, advances one frame, presents, and returns 1; 0 if the frame should stop.</p>
 </section>
 
 <section class="tab" id="tab-2d">
@@ -412,7 +386,7 @@ pub enum PresentMode { Auto, Gdi, OpenGl }</code></pre>
     <tr><td><code>wait_frame(start, fps)</code></td><td>Sleeps until about 1 ms before the deadline, then spin-yields to the deadline.</td></tr>
   </table>
   <h3>virtual keys</h3>
-  <p><code>vk</code> exposes Win32 virtual-key numbers: <code>ESCAPE</code>, <code>SPACE</code>, <code>TAB</code>, <code>ENTER</code>, <code>SHIFT</code>, <code>LEFT</code>, <code>UP</code>, <code>RIGHT</code>, <code>DOWN</code>, <code>DIGIT0..5</code>, <code>A..Z</code>, <code>LBRACKET</code>, <code>RBRACKET</code>, <code>F7..F11</code>. The JS shim maps browser <code>KeyboardEvent.code</code> values to the same numbers.</p>
+  <p><code>vk</code> exposes Win32 virtual-key numbers: <code>ESCAPE</code>, <code>SPACE</code>, <code>TAB</code>, <code>ENTER</code>, <code>SHIFT</code>, <code>LEFT</code>, <code>UP</code>, <code>RIGHT</code>, <code>DOWN</code>, <code>DIGIT0..5</code>, <code>A..Z</code>, <code>F7..F11</code>. The JS shim maps browser <code>KeyboardEvent.code</code> values to the same numbers.</p>
   <h3>pacing notes</h3>
   <ul>
     <li>Native windows call <code>timeBeginPeriod(1)</code> so <code>thread::sleep</code> resolves to roughly 1 ms.</li>
@@ -460,16 +434,11 @@ let spr = Sprite::from_rgba(2, 1, &amp;bytes);</code></pre>
 }));
 let mat = Material::textured(tex);
 let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.ndl) as u8)));</code></pre>
-  <h3>obj files</h3>
-  <ul>
-    <li>tinyblend exports triangulated OBJ: <code>o name</code>, <code>v x y z</code>, <code>f i j k</code> with 1-based global indices.</li>
-    <li>Imports <code>v</code> and <code>f</code> lines; ignores other directives; polygons fan into triangles; negative indices resolve relative to vertices so far; faces without at least 3 indices are skipped; files with no faces fail closed.</li>
-  </ul>
 </section>
 
 <section class="tab" id="tab-web">
   <h2>web build</h2>
-  <p class="lead">One wasm module contains both <code>freetri</code> and <code>tinyblend</code>. The webplay page switches which frame export is called on the shared canvas.</p>
+  <p class="lead">One wasm module contains both <code>freetri</code> and <code>tinycube</code>. The webplay page switches which frame export is called on the shared canvas.</p>
   <h3>build and run</h3>
 <pre><code>powershell -ExecutionPolicy Bypass -File web\build.ps1
 .\target\release\web.exe</code></pre>
@@ -477,12 +446,12 @@ let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.nd
   <h3>files</h3>
   <table>
     <tr><th>File</th><th>Role</th></tr>
-    <tr><td><code>index.html</code></td><td>Minimal homepage: overview, demo cards linking into webplay, run commands. No canvas.</td></tr>
-    <tr><td><code>webplay/index.html</code></td><td>Canvas, freetri/tinyblend switch, hint line, OBJ import button and error slot.</td></tr>
-    <tr><td><code>web/tinytri.js</code></td><td>Implements the <code>tinytri</code> import module, rAF loop, input maps, demo switch, OBJ file bridge and export download; exposes <code>window.tinytri.setDemo</code> and <code>importObj</code>.</td></tr>
+    <tr><td><code>index.html</code></td><td>Homepage: overview, demo cards linking into webplay, run commands. No canvas.</td></tr>
+    <tr><td><code>webplay/index.html</code></td><td>Canvas, freetri/tinycube switch, hint line, error slot.</td></tr>
+    <tr><td><code>web/tinytri.js</code></td><td>Implements the <code>tinytri</code> import module, rAF loop, input maps, demo switch; exposes <code>window.tinytri.setDemo</code> and <code>demo</code>.</td></tr>
     <tr><td><code>web/tinytri_web.wasm</code></td><td>Both apps compiled to wasm.</td></tr>
     <tr><td><code>web/build.ps1</code></td><td>Build wasm, copy it, rebuild the native host.</td></tr>
-    <tr><td><code>src/bin/web.rs</code></td><td>On wasm: keeps all exports alive. On native: the <code>:6787</code> static host.</td></tr>
+    <tr><td><code>src/bin/web.rs</code></td><td>On wasm: keeps both frame exports alive. On native: the <code>:6787</code> static host.</td></tr>
   </table>
   <h3>imports (module tinytri)</h3>
   <table>
@@ -493,25 +462,23 @@ let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.nd
     <tr><td><code>tt_mouse_down</code> / <code>tt_mouse_pressed</code></td><td><code>(btn) -&gt; i32</code></td><td>Button state and edge (0 left, 1 right, 2 middle).</td></tr>
     <tr><td><code>tt_wheel</code></td><td><code>() -&gt; f32</code></td><td>Accumulated wheel notches.</td></tr>
     <tr><td><code>tt_canvas_w</code> / <code>tt_canvas_h</code></td><td><code>() -&gt; f32</code></td><td>Logical canvas size.</td></tr>
-    <tr><td><code>tt_save</code></td><td><code>(name, name_len, data, data_len)</code></td><td>Triggers a browser download for exported OBJ files.</td></tr>
   </table>
   <h3>exports</h3>
   <table>
     <tr><th>Export</th><th>Signature</th><th>Purpose</th></tr>
     <tr><td><code>tt_freetri_frame</code></td><td><code>(dt_ms: f32) -&gt; i32</code></td><td>Advance one freetri frame; lazily creates the game on first call.</td></tr>
-    <tr><td><code>tt_tinyblend_frame</code></td><td><code>(dt_ms: f32) -&gt; i32</code></td><td>Advance one tinyblend frame; lazily creates the app on first call.</td></tr>
-    <tr><td><code>tt_import</code></td><td><code>(ptr, len) -&gt; i32</code></td><td>Import OBJ text from wasm memory into the running tinyblend app.</td></tr>
-    <tr><td><code>tt_alloc</code></td><td><code>(len) -&gt; *mut u8</code></td><td>Allocate a buffer in wasm memory for the caller to fill before import.</td></tr>
-    <tr><td><code>memory</code></td><td>WebAssembly memory</td><td>Framebuffer, OBJ buffers and engine state.</td></tr>
+    <tr><td><code>tt_tinycube_frame</code></td><td><code>(dt_ms: f32) -&gt; i32</code></td><td>Advance one tinycube frame; lazily creates the app on first call.</td></tr>
+    <tr><td><code>memory</code></td><td>WebAssembly memory</td><td>Framebuffer and engine state.</td></tr>
   </table>
   <h3>input mapping and pacing</h3>
   <ul>
-    <li><code>KeyboardEvent.code</code> maps to Win32 virtual keys: <code>KeyA..KeyZ</code>, <code>Digit0..Digit5</code>, arrows, <code>Space</code>, <code>Enter</code>, <code>Tab</code>, <code>Shift</code>, <code>Escape</code>, <code>BracketLeft/Right</code>, <code>F7..F11</code>.</li>
+    <li><code>KeyboardEvent.code</code> maps to Win32 virtual keys: <code>KeyA..KeyZ</code>, <code>Digit0..Digit5</code>, arrows, <code>Space</code>, <code>Enter</code>, <code>Tab</code>, <code>Shift</code>, <code>Escape</code>, <code>F7..F11</code>.</li>
     <li>Key edges stay pending until the next rAF frame, so quick taps between frames are not lost; blur clears held keys and buttons; pointer capture keeps drags outside the canvas.</li>
-    <li>Space, arrows, Tab and F11 call <code>preventDefault</code>; right-click context menu is suppressed for orbit controls.</li>
+    <li>Space, arrows, Tab and F11 call <code>preventDefault</code>; right-click context menu is suppressed.</li>
     <li><code>requestAnimationFrame</code> drives frames; dt is clamped to 50 ms; freetri's fixed 120 Hz physics interpolates between the last two states, so motion stays smooth at 60/120/144 Hz without sliding.</li>
     <li>Wasm streaming instantiation is attempted first, with a fetch + arrayBuffer fallback.</li>
     <li>Presentation swaps red and blue with <code>(c &amp; 0xff00ff00) | ((c &amp; 0xff) &lt;&lt; 16) | ((c &gt;&gt;&gt; 16) &amp; 0xff)</code> into an <code>ImageData</code> buffer and calls <code>putImageData</code>.</li>
+    <li>The script and wasm carry a <code>?v=</code> query tag bumped by hand (<code>webplay/index.html</code> and <code>web/tinytri.js</code>) so a browser never keeps running a cached old build after a deploy.</li>
   </ul>
   <div class="note">Open the site over HTTP, not <code>file://</code>; browsers block wasm fetch from file origins.</div>
 </section>
@@ -519,7 +486,7 @@ let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.nd
 <section class="tab" id="tab-release">
   <h2>testing and release</h2>
   <p class="lead">All checks run without external crates and without needing a browser.</p>
-  <h3>test suite (17 tests)</h3>
+  <h3>test suite (13 tests)</h3>
   <table>
     <tr><th>Location</th><th>Test</th><th>What it proves</th></tr>
     <tr><td><code>tests/engine.rs</code></td><td><code>fill_rect_clips_to_bounds</code></td><td>Negative and out-of-range rect writes clip and do not corrupt neighbors.</td></tr>
@@ -534,11 +501,7 @@ let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.nd
     <tr><td><code>src/apps/freetri.rs</code></td><td><code>player_lands_and_stays_on_ground</code></td><td>Gravity and ground collision settle the player at <code>GROUND_Y - PLAYER_H</code>.</td></tr>
     <tr><td><code>src/apps/freetri.rs</code></td><td><code>jump_lifts_off_ground</code></td><td>Buffered jump produces upward velocity and rises more than 20 px.</td></tr>
     <tr><td><code>src/apps/freetri.rs</code></td><td><code>grounded_at_sixty_hz_frames</code></td><td>Multi-step 60 Hz frames keep the player grounded and still allow jumping.</td></tr>
-    <tr><td><code>src/apps/freetri.rs</code></td><td><code>release_stops_without_sliding</code></td><td>Friction stops horizontal motion quickly after releasing the key.</td></tr>
-    <tr><td><code>src/apps/tinyblend</code></td><td><code>obj_roundtrip_keeps_geometry</code></td><td>Export then import preserves 8 vertices and 12 triangles.</td></tr>
-    <tr><td><code>src/apps/tinyblend</code></td><td><code>rig_bone_angle_moves_bound_vertices</code></td><td>Rotating a rig bone deforms bound vertices.</td></tr>
-    <tr><td><code>src/apps/tinyblend</code></td><td><code>extrude_adds_three_verts_and_six_tris</code></td><td>Face extrusion adds the expected verts and side tris.</td></tr>
-    <tr><td><code>src/apps/tinyblend</code></td><td><code>keyframes_interpolate</code></td><td>Two keys at frames 1 and 11 interpolate to the midpoint at frame 6.</td></tr>
+    <tr><td><code>src/apps/freetri.rs</code></td><td><code>release_stops_without_sliding</code></td><td>Ground release stops horizontal motion immediately.</td></tr>
   </table>
   <h3>commands</h3>
 <pre><code>cargo build --release
@@ -547,13 +510,13 @@ powershell -ExecutionPolicy Bypass -File web\build.ps1
 
 $env:TINYTRI_FRAMES="8"
 .\target\release\freetri.exe
-.\target\release\tinyblend.exe
+.\target\release\tinycube.exe
 Remove-Item Env:TINYTRI_FRAMES</code></pre>
   <h3>smoke checks run</h3>
   <ul>
-    <li>Native release build compiles clean with no warnings; 17 tests pass.</li>
-    <li><code>freetri.exe</code> and <code>tinyblend.exe</code> complete headless frames and exit 0 at 1280x720.</li>
-    <li>Wasm exercised in Node with stub imports: freetri renders at ~0.23 ms/frame, tinyblend at ~0.87 ms/frame; right-run, release-stop and space-jump verified from rendered pixels; tinyblend OBJ import returns 1 and export sends <code>tinyblend.obj</code> through <code>tt_save</code>.</li>
+    <li>Native release build compiles clean with no warnings; 13 tests pass.</li>
+    <li><code>freetri.exe</code> and <code>tinycube.exe</code> complete headless frames and exit 0 at 1280x720.</li>
+    <li>Wasm exercised in Node with stub imports: freetri renders at ~0.23 ms/frame, tinycube well under 1 ms/frame; right-run, release-stop and space-jump verified from rendered pixels.</li>
     <li><code>web.exe</code> returns 200 for <code>/</code>, <code>/webplay/</code>, <code>/web/tinytri.js</code>, <code>/web/tinytri_web.wasm</code> and <code>/docs/</code>, and 404 for unknown routes.</li>
     <li>GitHub Pages serves the homepage, webplay and wasm from the <code>main</code> branch root.</li>
   </ul>
@@ -562,7 +525,7 @@ Remove-Item Env:TINYTRI_FRAMES</code></pre>
     <li>Presenters are GDI and OpenGL 1.1 only; no Vulkan or D3D backend. 3D rasterization stays on the CPU.</li>
     <li>Fonts are bitmap only; PPM is the only image loader.</li>
     <li><code>freetri</code> has a fixed level with no enemies or objectives.</li>
-    <li><code>tinyblend</code>: one auto-generated 2-bone rig per object, 120-frame timeline, procedural textures only, OBJ geometry without UV or material export, coarse primitive tessellation.</li>
+    <li><code>tinycube</code> is a visual demo; no interaction beyond quitting.</li>
     <li>All apps render at a fixed 1280x720 logical resolution, scaled to fit.</li>
     <li>Live browser keyboard and pointer play is checked by hand; automated coverage uses Node wasm stubs and headless runs.</li>
   </ul>
