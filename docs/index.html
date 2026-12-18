@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tinytri documentation</title>
+<style>
+  :root {
+    --bg: #131417; --panel: #191b1f; --panel2: #1f2227; --line: #2c3036;
+    --text: #d7d9de; --dim: #8f949d; --accent: #c8a96a; --code: #e6e1d6; --ok: #9ec48f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.65 ui-sans-serif, system-ui, Segoe UI, Roboto, Arial, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { border-bottom: 1px solid var(--line); background: #15161a; }
+  .bar { max-width: 1120px; margin: 0 auto; padding: 22px 24px 0; }
+  .brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font: 600 22px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.5px; }
+  .brand span { color: var(--dim); font-size: 13px; }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 18px; }
+  nav.tabs button {
+    appearance: none; border: 1px solid transparent; border-bottom: none; background: transparent;
+    color: var(--dim); padding: 9px 14px; font: 13px/1 ui-monospace, Consolas, monospace;
+    cursor: pointer; border-radius: 6px 6px 0 0; position: relative; top: 1px;
+  }
+  nav.tabs button:hover { color: var(--text); background: var(--panel); }
+  nav.tabs button[aria-selected="true"] {
+    color: var(--text); background: var(--panel); border-color: var(--line);
+    border-bottom: 1px solid var(--panel);
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 26px 24px 80px; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  h2 { font: 600 18px/1.3 ui-monospace, Consolas, monospace; margin: 0 0 6px; }
+  h3 { font: 600 13px/1.3 ui-monospace, Consolas, monospace; text-transform: uppercase;
+       letter-spacing: 1px; color: var(--accent); margin: 28px 0 8px; }
+  p { margin: 8px 0; color: #c3c6cd; }
+  .lead { color: var(--dim); margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 4px; font: 600 13px/1.4 ui-monospace, Consolas, monospace; color: var(--text); }
+  .card p { margin: 0; font-size: 13px; color: var(--dim); }
+  code, kbd, pre { font-family: ui-monospace, Consolas, monospace; }
+  code { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
+         font-size: 13px; color: var(--code); }
+  kbd { background: var(--panel2); border: 1px solid #3a3f47; border-bottom-width: 2px; border-radius: 4px;
+        padding: 1px 6px; font-size: 12px; color: var(--code); }
+  pre { background: #101114; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px;
+        overflow-x: auto; font-size: 13px; line-height: 1.55; color: var(--code); margin: 10px 0 16px; }
+  pre code { background: none; border: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; }
+  td code { white-space: nowrap; }
+  ul { margin: 8px 0 14px; padding-left: 20px; color: #c3c6cd; }
+  li { margin: 4px 0; }
+  .note { border-left: 3px solid var(--accent); background: var(--panel); padding: 10px 14px; margin: 14px 0;
+          border-radius: 0 6px 6px 0; color: #c9ccd3; font-size: 13px; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 0 24px 40px; color: #6c7079; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <h1>tinytri</h1>
+      <span>zero-dependency 2D / 3D software renderer &middot; Win32 + WebAssembly &middot; MIT</span>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button role="tab" aria-selected="true" data-tab="overview">Overview</button>
+      <button role="tab" aria-selected="false" data-tab="start">Quick start</button>
+      <button role="tab" aria-selected="false" data-tab="playground">Playground</button>
+      <button role="tab" aria-selected="false" data-tab="2d">2D API</button>
+      <button role="tab" aria-selected="false" data-tab="3d">3D API</button>
+      <button role="tab" aria-selected="false" data-tab="window">Window</button>
+      <button role="tab" aria-selected="false" data-tab="assets">Assets</button>
+      <button role="tab" aria-selected="false" data-tab="web">Web</button>
+      <button role="tab" aria-selected="false" data-tab="release">Testing &amp; release</button>
+    </nav>
+  </div>
+</header>
+<main>
+
+<section class="tab active" id="tab-overview">
+  <h2>Overview</h2>
+  <p class="lead">tinytri is a small Rust engine that draws 2D and 3D directly into a 32-bit framebuffer and blits it to a Win32 window or an HTML canvas. No crates, no C toolchain, no asset pipeline required.</p>
+  <div class="grid">
+    <div class="card"><h4>Pixel format</h4><p>All colors are <code>0xAARRGGBB</code>. Framebuffer memory is BGRA bytes on little-endian, matching Win32 DIB and the web shim's byte swap.</p></div>
+    <div class="card"><h4>2D renderer</h4><p>Rectangles, alpha blending, circles with coverage anti-aliasing, ellipses, Bresenham lines, thick lines, triangles, sprites, bitmap text.</p></div>
+    <div class="card"><h4>3D renderer</h4><p>Row-major matrices, look-at + perspective camera, near-plane clipping, backface culling, z-buffer, textured + shader materials.</p></div>
+    <div class="card"><h4>Window</h4><p>Windowed (locked or resizable), maximized, borderless, fullscreen, always-on-top. GDI and OpenGL 1.1 presenters.</p></div>
+    <div class="card"><h4>Playground</h4><p>Minimal physics sandbox: standing people, cowering when hurt, limp when dead, crates and balls with colliders.</p></div>
+    <div class="card"><h4>Web</h4><p>The same playground compiled to <code>wasm32-unknown-unknown</code>, driven by a small JS shim with a virtual-key input map.</p></div>
+  </div>
+  <h3>Repository layout</h3>
+<pre><code>Cargo.toml
+LICENSE                    MIT
+README.md                  project overview
+docs/index.html            this documentation
+src/lib.rs                 module wiring and re-exports
+src/fb.rs                  Framebuffer, Sprite, 2D primitives, text
+src/font.rs                5x7 glyph table and Font type
+src/math.rs                Vec3, Vec4, Mat4
+src/raster.rs              fixed-point triangle rasterizers
+src/mesh3d.rs              Mesh, Texture, Material, Shader, Camera, Renderer3D
+src/window.rs              WindowOptions, WindowMode, PresentMode, vk codes, wait_frame
+src/win32/ffi.rs           raw user32 / gdi32 / opengl32 declarations
+src/win32/present.rs       GDI DIB and OpenGL presenters
+src/win32/mod.rs           Win32 window, input, mode switching
+src/wasm.rs                browser Window implementation
+src/apps/playground.rs     physics sandbox and wasm export
+src/bin/cube.rs            3D spinning cube demo
+src/bin/platformer.rs      2D side-scroller demo
+src/bin/playground.rs      native playground entry
+src/bin/web.rs             wasm entry that keeps tt_frame linked
+tests/engine.rs            headless renderer tests
+web/                       browser page, shim, built wasm</code></pre>
+  <div class="note">No comments live in source files; this documentation and the README carry the explanations.</div>
+</section>
+
+<section class="tab" id="tab-start">
+  <h2>Quick start</h2>
+  <p class="lead">Requires a stable Rust toolchain. Native builds target <code>x86_64-pc-windows-msvc</code>; the web build targets <code>wasm32-unknown-unknown</code>.</p>
+  <h3>Build</h3>
+<pre><code>cargo build --release</code></pre>
+  <h3>Run</h3>
+<pre><code>cargo run --release --bin playground
+cargo run --release --bin cube
+cargo run --release --bin platformer</code></pre>
+  <h3>Test</h3>
+<pre><code>cargo test --release</code></pre>
+  <h3>Headless frame cap</h3>
+  <p>Every demo reads <code>TINYTRI_FRAMES</code>; when set to a positive integer the loop exits after that many presented frames and returns 0. Useful for smoke checks without a person at the keyboard.</p>
+<pre><code>$env:TINYTRI_FRAMES="30"
+.\target\release\playground.exe
+"exit=$LASTEXITCODE"</code></pre>
+  <h3>Release profile</h3>
+  <table>
+    <tr><th>Setting</th><th>Value</th><th>Effect</th></tr>
+    <tr><td><code>opt-level</code></td><td>3</td><td>Full optimization including auto-vectorization.</td></tr>
+    <tr><td><code>lto</code></td><td>true</td><td>Whole-program optimization across modules.</td></tr>
+    <tr><td><code>codegen-units</code></td><td>1</td><td>Single codegen unit for maximum inlining.</td></tr>
+    <tr><td><code>panic</code></td><td>abort</td><td>Smaller binaries, no unwinding tables.</td></tr>
+    <tr><td><code>strip</code></td><td>true</td><td>Symbols stripped from release binaries.</td></tr>
+  </table>
+  <h3>Footprint</h3>
+  <table>
+    <tr><th>Artifact</th><th>Approx size</th><th>Notes</th></tr>
+    <tr><td><code>playground.exe</code></td><td>~187 KB</td><td>1280x720 framebuffer 3.69 MB + fallback depth path</td></tr>
+    <tr><td><code>web/tinytri_web.wasm</code></td><td>~84 KB</td><td>includes playground and renderer</td></tr>
+    <tr><td>Playground buffers</td><td>~3.7 MB</td><td>single 1280x720 u32 framebuffer</td></tr>
+    <tr><td>3D buffers</td><td>~7.4 MB at 1280x720</td><td>3.69 MB color + 3.69 MB f32 depth</td></tr>
+  </table>
+</section>
+
+<section class="tab" id="tab-playground">
+  <h2>Playground</h2>
+  <p class="lead">A small physics sandbox rendered at 1280x720. People stand on their own, cower when hit, and collapse when dead. Crates and balls have colliders and interact with people and each other.</p>
+  <h3>Controls</h3>
+  <table>
+    <tr><th>Input</th><th>Action</th></tr>
+    <tr><td><kbd>1</kbd></td><td>Spawn a person on the floor.</td></tr>
+    <tr><td><kbd>2</kbd></td><td>Spawn a 52x52 crate from the air.</td></tr>
+    <tr><td><kbd>3</kbd></td><td>Spawn an 18 px radius ball from the air.</td></tr>
+    <tr><td>Left mouse drag</td><td>Grab the nearest body point or prop. Release to throw with pointer velocity.</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Pause or resume simulation. Drag still works while paused.</td></tr>
+    <tr><td><kbd>R</kbd></td><td>Clear all people and objects.</td></tr>
+    <tr><td><kbd>F11</kbd></td><td>Toggle fullscreen.</td></tr>
+    <tr><td><kbd>F10</kbd></td><td>Toggle borderless window.</td></tr>
+    <tr><td><kbd>F9</kbd></td><td>Maximize the window.</td></tr>
+    <tr><td><kbd>F8</kbd></td><td>Toggle always-on-top (float).</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Quit.</td></tr>
+  </table>
+  <h3>Person states</h3>
+  <table>
+    <tr><th>State</th><th>Trigger</th><th>Behavior</th><th>Color</th></tr>
+    <tr><td>Standing</td><td>Default; recovers after <code>HURT_TIME</code> = 2.6 s.</td><td>Pose spring holds feet on the floor, spine vertical, slight idle sway driven by a per-doll phase seed. Five stick constraint iterations per 1/120 s step.</td><td>Warm off-white</td></tr>
+    <tr><td>Hurt / cowering</td><td>Hit by a prop moving faster than <code>HIT_SPEED</code> = 330 px/s while <code>hit_cd</code> is zero. One hit point lost.</td><td>Pose spring switches to a crouched target: pelvis drops from floor-52 to floor-20, hands rise around the head, feet spread wide. Survives if hp remains above zero.</td><td>Pale red, angled eye marks</td></tr>
+    <tr><td>Dead</td><td>Hit again after hp reaches 0. Person starts with <code>MAX_HP</code> = 2.</td><td>Pose spring disabled permanently. Verlet integration, damped gravity, seven stick iterations, and floor/wall constraints collapse the body into a limp heap. Dead people can still be dragged and thrown.</td><td>Dull grey, flat eye marks</td></tr>
+  </table>
+  <h3>Colliders</h3>
+  <ul>
+    <li><strong>Room</strong>: floor at <code>FLOOR_Y</code> = 648, ceiling at 0, side walls at <code>WALL_L</code> = 56 and <code>WALL_R</code> = 1224, all in logical 1280x720 space.</li>
+    <li><strong>Person</strong>: seven circle colliders at the head (r 12), chest (r 9), pelvis (r 9), hands (r 6 each), feet (r 7 each). Sticks keep the skeleton rigid: head-chest, chest-pelvis, chest-hands, pelvis-feet, head-pelvis.</li>
+    <li><strong>Crate</strong>: axis-aligned box collider 52x52, resolved against circles with closest-point tests and against other crates with minimum-overlap axis separation.</li>
+    <li><strong>Ball</strong>: circle collider radius 18, resolved against balls and crates with circle-circle and circle-box tests.</li>
+    <li><strong>Impulse response</strong>: restitution 0.5 between props, restitution 0.35 against walls, 0.26 vertical floor bounce, horizontal floor friction 0.92 per step. Props bounce off people with a 1.35 normal response and transfer a damage kick when fast enough.</li>
+  </ul>
+  <h3>Simulation loop</h3>
+  <p>Rendering runs at a paced 60 Hz. Physics is fixed-step at 120 Hz (<code>STEP</code> = 1/120 s), accumulated from frame delta clamped to 50 ms and capped at 8 steps per frame. Pointer velocity is smoothed 55/45 and clamped to <code>MAX_SPEED</code> = 2800 px/s for throws. Grabbed points follow the pointer while the pose spring is suspended for that doll; releasing resumes standing or cowering at the feet anchor.</p>
+  <h3>Rendering</h3>
+  <ul>
+    <li>Three-quarter dark room with wall panel seams, floor slab and 2 px top highlight.</li>
+    <li>Soft blended ellipses under every prop and person; shadow fades and shrinks with height.</li>
+    <li>Limbs drawn twice: dark outline stroke then body color; joints and head are coverage anti-aliased circles.</li>
+    <li>HUD panels: title at scale 2, live counts of alive / hurt / dead / objects, hint line at the bottom.</li>
+  </ul>
+  <h3>Inspecting the simulation</h3>
+  <p>Two unit tests live in <code>src/apps/playground.rs</code>:</p>
+<pre><code>cargo test --release doll_stands_cowers_and_dies
+cargo test --release props_collide_and_separate</code></pre>
+  <p>The first runs 240 steps and checks head height while standing, applies one hit and checks the head drops into the cower pose, applies a second hit and checks the body collapses with the pelvis near the floor. The second checks crate-ball and crate-crate resolution.</p>
+</section>
+
+<section class="tab" id="tab-2d">
+  <h2>2D API</h2>
+  <p class="lead">All 2D drawing happens on <code>Framebuffer</code>. Coordinates are integer pixels for rects, lines and text, floating point for circles and triangles. Negative or out-of-bounds writes are clipped safely.</p>
+  <h3>Colors</h3>
+<pre><code>rgb(r, g, b) -&gt; u32                  opaque 0xFFRRGGBB
+rgba(r, g, b, a) -&gt; u32              alpha 0xAARRGGBB
+blend(dst, src) -&gt; u32               src over dst, fast /256 approximation
+lerp_color(a, b, t) -&gt; u32           linear between two opaque colors, t in 0..1</code></pre>
+  <h3>Framebuffer</h3>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>new(w, h)</code></td><td>Allocate an opaque-black w x h framebuffer.</td></tr>
+    <tr><td><code>clear(color)</code></td><td>Fill every pixel with the raw u32 value. <code>0</code> clears to zero including alpha.</td></tr>
+    <tr><td><code>set_px(x, y, c)</code> / <code>blend_px(x, y, c)</code> / <code>get_px(x, y)</code></td><td>Single pixel accessors with bounds checks.</td></tr>
+    <tr><td><code>fill_rect(x, y, w, h, c)</code></td><td>Opaque or raw fill, clipped on all four sides.</td></tr>
+    <tr><td><code>fill_rect_blend(x, y, w, h, c)</code></td><td>Alpha-blended fill; alpha 0 is a no-op, alpha 255 takes the opaque fast path.</td></tr>
+    <tr><td><code>fill_circle(cx, cy, r, c)</code></td><td>Hard-edged filled circle with span filling.</td></tr>
+    <tr><td><code>fill_circle_aa(cx, cy, r, c)</code></td><td>Coverage anti-aliased filled circle, blends fractional edge coverage.</td></tr>
+    <tr><td><code>fill_ellipse_blend(cx, cy, rx, ry, c)</code></td><td>Soft coverage-blended ellipse, used for ground shadows and silhouettes.</td></tr>
+    <tr><td><code>line(x0, y0, x1, y1, c)</code></td><td>1 px Bresenham line, clipped.</td></tr>
+    <tr><td><code>thick_line(x0, y0, x1, y1, width, c)</code></td><td>Stamps a width x width square along a Bresenham line.</td></tr>
+    <tr><td><code>stroke_circle(cx, cy, r, c)</code></td><td>1 px circle outline via midpoint steps.</td></tr>
+    <tr><td><code>fill_triangle(x0, y0, x1, y1, x2, y2, c)</code></td><td>Half-space tested filled triangle in f32 coordinates.</td></tr>
+    <tr><td><code>blit(&amp;sprite, x, y)</code></td><td>Draw a sprite at x, y. Skips alpha 0, replaces alpha 255, blends in between. Handles negative offsets.</td></tr>
+    <tr><td><code>draw_text(x, y, scale, text, c)</code></td><td>Built-in 5x7 font. Advance 6 * scale; newline supported.</td></tr>
+    <tr><td><code>text_width(text, scale)</code></td><td>Pixel width of a string at scale in the built-in font.</td></tr>
+    <tr><td><code>draw_text_font(&amp;font, x, y, scale, text, c)</code></td><td>Draw with any <code>Font</code>; advance (font.width + 1) * scale; newline supported.</td></tr>
+  </table>
+  <h3>Sprite</h3>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>new(w, h)</code></td><td>Zero-filled sprite.</td></tr>
+    <tr><td><code>from_fn(w, h, f)</code></td><td>Build from a closure taking pixel coordinates.</td></tr>
+    <tr><td><code>set(x, y, c)</code> / <code>fill_rect(x, y, w, h, c)</code></td><td>Sprite-local writes, bounds checked.</td></tr>
+    <tr><td><code>from_rgba(w, h, bytes)</code></td><td>Build from row-major RGBA8 bytes. Missing bytes become transparent.</td></tr>
+    <tr><td><code>load_ppm(path)</code> / <code>from_ppm(data)</code></td><td>Parse binary P6 or text P3 PPM; supports 8-bit and 16-bit maxval and <code>#</code> comments.</td></tr>
+    <tr><td><code>flip_x()</code></td><td>Horizontal mirror copy.</td></tr>
+    <tr><td><code>sample(u, v)</code></td><td>Nearest-neighbor sample with repeat wrap; row 0 is the top.</td></tr>
+  </table>
+  <h3>Example</h3>
+<pre><code>use tinytri::*;
+
+let mut fb = Framebuffer::new(640, 360);
+fb.clear(rgb(20, 22, 26));
+fb.fill_rect_blend(24, 24, 200, 60, rgba(10, 11, 13, 170));
+fb.fill_circle_aa(320.0, 180.0, 42.0, rgb(230, 225, 214));
+fb.thick_line(40, 300, 600, 300, 5, rgb(60, 64, 72));
+fb.draw_text(36, 38, 2, "TINYTRI", rgb(230, 225, 214));</code></pre>
+</section>
+
+<section class="tab" id="tab-3d">
+  <h2>3D API</h2>
+  <p class="lead">The 3D path is a software rasterizer. Meshes are transformed on the CPU, clipped against the near plane, projected, then rasterized with a z-buffer. Textures and shaders are supported through <code>Material</code>.</p>
+  <h3>Math</h3>
+  <table>
+    <tr><th>Type</th><th>Highlights</th></tr>
+    <tr><td><code>Vec3</code></td><td><code>ZERO</code>, <code>X</code>, <code>Y</code>, <code>Z</code>, <code>new</code>, <code>dot</code>, <code>cross</code>, <code>length</code>, <code>normalize</code>, <code>+</code>, <code>-</code>, scalar <code>*</code>, unary <code>-</code>.</td></tr>
+    <tr><td><code>Vec4</code></td><td><code>new</code> with x, y, z, w.</td></tr>
+    <tr><td><code>Mat4</code></td><td>Row-major, vectors as columns. <code>IDENTITY</code>, <code>new</code>, <code>translation</code>, <code>scale</code>, <code>rotation_x/y/z</code>, <code>look_at</code>, <code>perspective</code>, <code>mul</code>, <code>transform_point</code>, <code>transform_point4</code>.</td></tr>
+  </table>
+  <p>Perspective maps depth to NDC [-1, 1] with near plane z + w &gt;= 0. The camera is right-handed; screen coordinates have y pointing down, so projection flips y.</p>
+  <h3>Camera</h3>
+<pre><code>let cam = Camera::look_at(Vec3::new(0.0, 1.25, 4.8), Vec3::ZERO);
+cam.fov_y = 60f32.to_radians();
+cam.near = 0.1;
+cam.far = 200.0;
+let view = cam.view();
+let proj = cam.proj(1280.0 / 720.0);</code></pre>
+  <h3>Mesh</h3>
+  <table>
+    <tr><th>Item</th><th>Description</th></tr>
+    <tr><td><code>Triangle { a, b, c, color }</code></td><td>Indices into <code>verts</code> and a face color fallback.</td></tr>
+    <tr><td><code>Mesh::new(verts, tris)</code></td><td>Geometry without UVs.</td></tr>
+    <tr><td><code>Mesh::with_uvs(verts, uvs, tris)</code></td><td>Geometry with per-vertex UV pairs parallel to <code>verts</code>.</td></tr>
+    <tr><td><code>Mesh::cube(half)</code></td><td>Axis-aligned cube, 24 vertices, per-face UVs, outward CCW winding, six face colors.</td></tr>
+    <tr><td><code>Mesh::quad(w, h)</code></td><td>XY quad facing +z, centered, with UVs.</td></tr>
+  </table>
+  <h3>Texture</h3>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>Texture::new(w, h, px)</code></td><td>From 0xAARRGGBB pixels, row 0 = top; resized with opaque white if short.</td></tr>
+    <tr><td><code>Texture::from_fn(w, h, f)</code></td><td>Build from a closure.</td></tr>
+    <tr><td><code>Texture::checker(w, h, cell, a, b)</code></td><td>Two-color checkerboard.</td></tr>
+    <tr><td><code>sample(u, v)</code></td><td>Nearest-neighbor, repeat wrap, invalid coordinates return white.</td></tr>
+  </table>
+  <h3>Material and shader</h3>
+<pre><code>pub struct Material {
+    pub color: u32,
+    pub texture: Option&lt;Arc&lt;Texture&gt;&gt;,
+    pub unlit: bool,
+    pub shader: Option&lt;Shader&gt;,
+}
+
+pub type Shader = Arc&lt;dyn Fn(Frag) -&gt; u32 + Send + Sync&gt;;
+
+pub struct Frag {
+    pub u: f32, pub v: f32, pub z: f32,
+    pub x: i32, pub y: i32,
+    pub base: u32, pub texel: u32, pub ndl: f32,
+}</code></pre>
+  <ul>
+    <li>Default material is white, lit, untextured. Without a texture or shader, each triangle is flat lambert shaded by <code>ambient + diffuse * max(N dot L, 0)</code>.</li>
+    <li><code>Material::textured(tex)</code> samples the texture with perspective-correct UV interpolation in the rasterizer.</li>
+    <li><code>Material::shader(shader)</code> runs a closure per visible fragment after lighting; return alpha 0 to discard.</li>
+    <li><code>unlit = true</code> bypasses lambert shading; useful for UI quads and debug textures.</li>
+    <li>Material <code>color</code> multiplies texture and base colors channel-wise.</li>
+  </ul>
+  <h3>Renderer3D</h3>
+  <table>
+    <tr><th>Method / field</th><th>Description</th></tr>
+    <tr><td><code>new(w, h)</code></td><td>Allocates a depth buffer initialized to 1.0 matching the framebuffer size.</td></tr>
+    <tr><td><code>begin()</code></td><td>Clears depth; call once per frame before drawing meshes.</td></tr>
+    <tr><td><code>draw_mesh(fb, cam, mesh, model)</code></td><td>Draw with default lambert material.</td></tr>
+    <tr><td><code>draw_mesh_with(fb, cam, mesh, model, &amp;material)</code></td><td>Draw with texture, tint, unlit flag and/or shader.</td></tr>
+    <tr><td><code>light</code>, <code>ambient</code>, <code>diffuse</code></td><td>Directional light vector (surface to light, normalized), ambient 0.26, diffuse 0.86 by default.</td></tr>
+    <tr><td><code>depth</code></td><td>Public f32 depth buffer; strict <code>&lt;</code> test.</td></tr>
+  </table>
+  <h3>Rasterizer details</h3>
+  <ul>
+    <li>Near plane: Sutherland-Hodgman against <code>z + w &gt;= 0</code>, producing up to four vertices.</li>
+    <li>Winding normalized so all three edge functions are non-negative inside the triangle.</li>
+    <li>Edge stepping in i64 fixed point with 1/16 px subpixel precision; screen coordinates clamped to +/-1e8 before conversion to avoid overflow.</li>
+    <li>Flat triangle path interpolates only z; material path also interpolates 1/w, u/w and v/w in f64 then divides per pixel.</li>
+    <li>Fragments with alpha 0 are discarded; partial alpha blends over the current color and writes depth.</li>
+  </ul>
+  <h3>Example</h3>
+<pre><code>let mut fb = Framebuffer::new(1280, 720);
+let mut r3d = Renderer3D::new(1280, 720);
+let cube = Mesh::cube(1.0);
+let cam = Camera::look_at(Vec3::new(0.0, 1.2, 4.8), Vec3::ZERO);
+let tex = std::sync::Arc::new(Texture::checker(64, 64, 8, rgb(240, 234, 220), rgb(70, 78, 92)));
+let mat = Material {
+    texture: Some(tex),
+    color: rgb(255, 240, 220),
+    unlit: false,
+    shader: None,
+};
+r3d.begin();
+r3d.draw_mesh_with(&amp;mut fb, &amp;cam, &amp;cube, &amp;Mat4::IDENTITY, &amp;mat);</code></pre>
+</section>
+
+<section class="tab" id="tab-window">
+  <h2>Window and input</h2>
+  <p class="lead">Native windows use raw Win32 FFI. The same API surface exists on wasm32, where presentation and input are forwarded to the JS shim.</p>
+  <h3>Options</h3>
+<pre><code>pub struct WindowOptions {
+    pub width: usize,
+    pub height: usize,
+    pub mode: WindowMode,
+    pub resizable: bool,
+    pub maximized: bool,
+    pub always_on_top: bool,
+    pub present: PresentMode,
+}
+
+pub enum WindowMode { Windowed, Borderless, Fullscreen }
+pub enum PresentMode { Auto, Gdi, OpenGl }</code></pre>
+  <table>
+    <tr><th>Field</th><th>Effect</th></tr>
+    <tr><td><code>width</code>, <code>height</code></td><td>Framebuffer/logical resolution. Windowed client area matches this when <code>resizable</code> is false.</td></tr>
+    <tr><td><code>mode</code></td><td>Initial <code>Windowed</code>, <code>Borderless</code> (popup covering the current window rect) or <code>Fullscreen</code> (popup covering the nearest monitor).</td></tr>
+    <tr><td><code>resizable</code></td><td>Windowed only: adds thick frame and maximize box when true; otherwise locked to the framebuffer size.</td></tr>
+    <tr><td><code>maximized</code></td><td>Starts windowed and calls maximize.</td></tr>
+    <tr><td><code>always_on_top</code></td><td>Float above other windows via <code>HWND_TOPMOST</code>.</td></tr>
+    <tr><td><code>present</code></td><td><code>Auto</code> tries OpenGL 1.1 and falls back to GDI. <code>OpenGl</code> forces the GL path with GDI fallback. <code>Gdi</code> uses a DIB section.</td></tr>
+  </table>
+  <h3>Methods</h3>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>Window::new(title, opts)</code></td><td>DPI aware, starts the 1 ms timer, creates the window and presenter.</td></tr>
+    <tr><td><code>pump()</code></td><td>Drains the message queue, refreshes client size, updates key and mouse edges. Returns false on close or Esc.</td></tr>
+    <tr><td><code>present(&amp;fb)</code></td><td>Letterboxes the framebuffer into the client area preserving aspect and presents.</td></tr>
+    <tr><td><code>set_mode(mode)</code> / <code>mode()</code></td><td>Switch windowed, borderless or fullscreen at runtime. Saves the windowed rect when leaving windowed.</td></tr>
+    <tr><td><code>set_always_on_top(on)</code></td><td>Toggle floating without changing geometry or activation.</td></tr>
+    <tr><td><code>set_maximized()</code></td><td>Maximize if currently windowed.</td></tr>
+    <tr><td><code>is_gpu_present()</code></td><td>True when the OpenGL presenter is active.</td></tr>
+    <tr><td><code>key_down(vk)</code> / <code>key_pressed(vk)</code></td><td>Held state and rising edge for a virtual-key code. Input clears on focus loss.</td></tr>
+    <tr><td><code>mouse_down(btn)</code> / <code>mouse_pressed(btn)</code></td><td>Held state and rising edge for Left, Right, Middle.</td></tr>
+    <tr><td><code>mouse_logical()</code></td><td>Pointer position mapped into logical framebuffer pixels through the letterbox transform.</td></tr>
+    <tr><td><code>mouse_client()</code></td><td>Raw client pixel position.</td></tr>
+    <tr><td><code>wheel()</code></td><td>Wheel notches accumulated since the previous pump.</td></tr>
+    <tr><td><code>client_size()</code></td><td>Client area size in physical pixels.</td></tr>
+    <tr><td><code>wait_frame(start, fps)</code></td><td>Sleeps until about 1 ms before the deadline, then spin-yields to the deadline.</td></tr>
+  </table>
+  <h3>Virtual keys</h3>
+  <p><code>vk</code> exposes the Win32 virtual-key numbers used everywhere: <code>ESCAPE</code>, <code>SPACE</code>, <code>TAB</code>, <code>ENTER</code>, <code>SHIFT</code>, <code>LEFT</code>, <code>UP</code>, <code>RIGHT</code>, <code>DOWN</code>, <code>DIGIT0..4</code>, <code>A</code>, <code>C</code>, <code>D</code>, <code>M</code>, <code>R</code>, <code>T</code>, <code>W</code>, <code>F7..F11</code>. The JS shim maps browser <code>KeyboardEvent.code</code> values to the same numbers.</p>
+  <h3>Pacing and stutter notes</h3>
+  <ul>
+    <li>Native windows call <code>timeBeginPeriod(1)</code> so <code>thread::sleep</code> resolves to roughly 1 ms instead of the default 15.6 ms tick.</li>
+    <li><code>wait_frame</code> sleeps the bulk of the remaining frame, then spin-yields for the last millisecond to hit 60 Hz without overshoot.</li>
+    <li>OpenGL uses swap interval 0 because the loop owns pacing; combining vsync with a software timer caused alternating frame misses.</li>
+    <li>The OpenGL presenter uploads the framebuffer with <code>glTexSubImage2D</code> after the first allocation and draws a single textured quad with a top-down orthographic projection.</li>
+    <li>The GDI presenter copies pixels into a top-down 32-bit DIB section and <code>BitBlt</code>s or <code>StretchBlt</code>s (COLORONCOLOR) into the client area.</li>
+    <li>Letterbox math preserves aspect ratio and centers the image; input is inverse-mapped so mouse coordinates stay in framebuffer space after any resize.</li>
+  </ul>
+  <h3>Example</h3>
+<pre><code>let opts = WindowOptions {
+    width: 1280,
+    height: 720,
+    mode: WindowMode::Windowed,
+    resizable: true,
+    maximized: false,
+    always_on_top: false,
+    present: PresentMode::Auto,
+};
+let mut win = Window::new("demo", opts);
+let mut fb = Framebuffer::new(1280, 720);
+loop {
+    let start = std::time::Instant::now();
+    if !win.pump() { break; }
+    fb.clear(rgb(20, 22, 26));
+    win.present(&amp;fb);
+    wait_frame(start, 60.0);
+}</code></pre>
+</section>
+
+<section class="tab" id="tab-assets">
+  <h2>Assets and formats</h2>
+  <p class="lead">tinytri keeps asset formats small and text or binary trivial to inspect. Built-in constructors cover procedural assets; loaders cover fonts, PPM images and RGBA buffers.</p>
+  <h3>Bitmap fonts</h3>
+  <p><code>Font</code> stores <code>width</code>, <code>height</code>, <code>first</code>, <code>count</code> and <code>rows: Vec&lt;u8&gt;</code> (height bytes per glyph, bit <code>width - 1</code> is the leftmost pixel). Width must be 1..=8, height 1..=24, count up to 256, first up to 255. Built-in font: 5x7, first 32, count 95 (ASCII 32..126), lowercase folds to uppercase glyphs.</p>
+  <table>
+    <tr><th>Method</th><th>Description</th></tr>
+    <tr><td><code>Font::builtin()</code></td><td>5x7 ASCII font.</td></tr>
+    <tr><td><code>Font::from_ascii_bitmap(w, h, first, count, rows)</code></td><td>From packed row bytes; missing rows become zero.</td></tr>
+    <tr><td><code>Font::glyph(ch)</code></td><td>Glyph row slice or None outside the range.</td></tr>
+    <tr><td><code>Font::text_width(text, scale)</code></td><td>Characters * (width + 1) * scale.</td></tr>
+    <tr><td><code>Font::to_text()</code> / <code>from_str(text)</code> / <code>load(path)</code></td><td>Round-trip TINYFONT text format or load from disk.</td></tr>
+  </table>
+  <h3>TINYFONT format</h3>
+<pre><code>TINYFONT &lt;width&gt; &lt;height&gt; &lt;first&gt; &lt;count&gt;
+&lt;2-hex glyph code&gt; &lt;2-hex row 0&gt; ... &lt;2-hex row N-1&gt;
+...
+
+Example: a single 5x7 'A' glyph starting at code 65
+TINYFONT 5 7 65 1
+41 0E 11 11 1F 11 11 11</code></pre>
+  <p>Whitespace-separated tokens; glyph codes must appear in ascending sequence from <code>first</code>; row values above 0xFF are rejected; truncated input returns an error string.</p>
+  <h3>PPM images</h3>
+  <ul>
+    <li><code>P6</code> binary or <code>P3</code> text; comments start with <code>#</code> and run to end of line.</li>
+    <li>Header: magic, width, height, maxval followed by raster data.</li>
+    <li>maxval 1..=65535; values above 255 are read as big-endian 16-bit and scaled to 8 bits; all channels scaled by <code>(v * 255 + maxval / 2) / maxval</code>.</li>
+    <li>Limits: width * height up to 16,777,216 pixels; truncated rasters return an error. Loaded pixels are opaque <code>0xFFRRGGBB</code>.</li>
+  </ul>
+<pre><code>let hero = Sprite::load_ppm("hero.ppm")?;
+fb.blit(&amp;hero, 120, 80);
+let flipped = hero.flip_x();</code></pre>
+  <h3>RGBA buffers</h3>
+<pre><code>let bytes: [u8; 8] = [255, 0, 0, 255, 0, 255, 0, 128];
+let spr = Sprite::from_rgba(2, 1, &amp;bytes);</code></pre>
+  <p>Row-major, four bytes per pixel, non-premultiplied. A zero alpha byte is transparent during blit; partial alpha blends over the destination with the /256 approximation.</p>
+  <h3>Textures and materials</h3>
+<pre><code>let tex = Arc::new(Texture::from_fn(64, 64, |x, y| {
+    if ((x / 8) + (y / 8)) % 2 == 0 { rgb(240, 234, 220) } else { rgb(70, 78, 92) }
+}));
+let mat = Material::textured(tex);
+let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.ndl) as u8)));</code></pre>
+  <h3>Window icon and cursor</h3>
+  <p>Windows use the default arrow cursor loaded with <code>LoadCursorW(null, IDC_ARROW)</code>; no icon file is required. The browser canvas sets <code>cursor: crosshair</code> and <code>image-rendering: pixelated</code>.</p>
+</section>
+
+<section class="tab" id="tab-web">
+  <h2>Web build</h2>
+  <p class="lead">The web build compiles the same playground and renderer to WebAssembly with no JS framework, no wasm-bindgen and no external imports beyond the small shim.</p>
+  <h3>Build and run</h3>
+<pre><code>powershell -ExecutionPolicy Bypass -File web\build.ps1
+python -m http.server 8080 --directory web</code></pre>
+  <p>Open <code>http://localhost:8080/</code>. The build script runs <code>cargo build --release --target wasm32-unknown-unknown --bin web</code> and copies <code>web.wasm</code> to <code>web/tinytri_web.wasm</code>.</p>
+  <h3>Files</h3>
+  <table>
+    <tr><th>File</th><th>Role</th></tr>
+    <tr><td><code>web/index.html</code></td><td>1280x720 canvas, hint line, error slot, loads the shim.</td></tr>
+    <tr><td><code>web/tinytri.js</code></td><td>Implements the <code>tinytri</code> import module, owns the rAF loop and input maps.</td></tr>
+    <tr><td><code>web/tinytri_web.wasm</code></td><td>Compiled playground; exports <code>tt_frame</code> and <code>memory</code>.</td></tr>
+    <tr><td><code>web/build.ps1</code></td><td>Rebuild and copy script.</td></tr>
+    <tr><td><code>src/bin/web.rs</code></td><td>Keeps <code>tt_frame</code> referenced so the linker exports it.</td></tr>
+    <tr><td><code>src/wasm.rs</code></td><td>Browser <code>Window</code> implementation forwarding to the imports.</td></tr>
+  </table>
+  <h3>Imports (module <code>tinytri</code>)</h3>
+  <table>
+    <tr><th>Import</th><th>Signature</th><th>Purpose</th></tr>
+    <tr><td><code>tt_present</code></td><td><code>(ptr: *const u32, w: u32, h: u32)</code></td><td>Copy/present framebuffer from wasm memory to the canvas.</td></tr>
+    <tr><td><code>tt_key_down</code></td><td><code>(vk: u32) -&gt; i32</code></td><td>Held key state.</td></tr>
+    <tr><td><code>tt_key_pressed</code></td><td><code>(vk: u32) -&gt; i32</code></td><td>Key pressed this frame.</td></tr>
+    <tr><td><code>tt_mouse_x</code>, <code>tt_mouse_y</code></td><td><code>() -&gt; f32</code></td><td>Pointer in logical 1280x720 framebuffer pixels.</td></tr>
+    <tr><td><code>tt_mouse_down</code>, <code>tt_mouse_pressed</code></td><td><code>(btn: u32) -&gt; i32</code></td><td>Button state and edge (0 left, 1 right, 2 middle).</td></tr>
+    <tr><td><code>tt_wheel</code></td><td><code>() -&gt; f32</code></td><td>Accumulated wheel notches.</td></tr>
+    <tr><td><code>tt_canvas_w</code>, <code>tt_canvas_h</code></td><td><code>() -&gt; f32</code></td><td>Logical canvas size.</td></tr>
+  </table>
+  <h3>Exports</h3>
+  <table>
+    <tr><th>Export</th><th>Signature</th><th>Purpose</th></tr>
+    <tr><td><code>tt_frame</code></td><td><code>(dt_ms: f32) -&gt; i32</code></td><td>Advance one frame. Returns 1 to keep running, 0 when the app asks to stop.</td></tr>
+    <tr><td><code>memory</code></td><td>WebAssembly memory</td><td>Framebuffer and engine state.</td></tr>
+  </table>
+  <h3>Input mapping</h3>
+  <ul>
+    <li><code>KeyboardEvent.code</code> is translated to Win32 virtual keys: <code>KeyA..KeyZ</code>, <code>Digit0..Digit4</code>, arrows, <code>Space</code>, <code>Enter</code>, <code>Tab</code>, <code>Shift</code>, <code>Escape</code>, <code>F7..F11</code>.</li>
+    <li>Pointer coordinates are scaled from the CSS-rendered canvas rect into the canvas' internal 1280x720 space.</li>
+    <li>Pointer capture keeps drag throws working when the cursor leaves the canvas; blur clears held keys and buttons.</li>
+    <li>Space, arrows, Tab and F11 call <code>preventDefault</code> so the page does not scroll or lose focus.</li>
+  </ul>
+  <h3>Presentation path</h3>
+  <p>The framebuffer stores <code>0xAARRGGBB</code>, which is BGRA in little-endian memory. The shim reads it as a <code>Uint32Array</code> over wasm memory and writes an <code>ImageData</code> buffer viewed as <code>Uint32Array</code>, swapping red and blue with a mask and shift, then calls <code>putImageData</code>. Streaming instantiation is attempted first, with a fetch + arrayBuffer fallback for servers that do not send <code>application/wasm</code>.</p>
+  <h3>Canvas styling</h3>
+  <p>The page fills the viewport with a dark background, centers a wrapper with <code>aspect-ratio: 1280 / 720</code> and max width 1200 px, and stretches the canvas with pixelated scaling. The hint line lists the playground controls.</p>
+  <div class="note">Serve the <code>web/</code> directory over HTTP. Opening <code>index.html</code> directly from disk usually blocks <code>fetch</code> of the wasm file due to browser file-origin rules.</div>
+</section>
+
+<section class="tab" id="tab-release">
+  <h2>Testing and release</h2>
+  <p class="lead">All checks run without external crates and without opening a window.</p>
+  <h3>Test suite</h3>
+  <table>
+    <tr><th>Location</th><th>Test</th><th>What it proves</th></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>fill_rect_clips_to_bounds</code></td><td>Negative and out-of-range rect writes clip correctly and do not corrupt neighbors.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>sprite_blit_alpha_and_transparency</code></td><td>Opaque, partial alpha and zero alpha blits behave correctly; negative destination clips.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>circle_line_and_text</code></td><td>Circle fill, Bresenham line, built-in text and text width.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>cube_renders_lit_and_occludes</code></td><td>Cube rasterizes with lit faces, z-buffer occlusion, all drawn pixels opaque, rotation changes the image.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>near_plane_clip_keeps_visible_geometry</code></td><td>Triangle crossing the near plane is clipped and drawn; triangle fully behind the camera produces nothing.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>texture_and_unlit_material</code></td><td>Checkerboard texture samples through UV interpolation; repeat wrap handles negative and out-of-range coordinates.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>custom_shader_runs_per_fragment</code></td><td>A per-fragment shader closure controls final pixel color.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>custom_font_roundtrip_and_draw</code></td><td>TINYFONT serialization round-trips and custom fonts draw.</td></tr>
+    <tr><td><code>tests/engine.rs</code></td><td><code>sprite_from_rgba_and_ppm</code></td><td>RGBA conversion, PPM text parsing and horizontal flip.</td></tr>
+    <tr><td><code>src/apps/playground.rs</code></td><td><code>doll_stands_cowers_and_dies</code></td><td>Person stabilizes standing, drops into cower after one hit, collapses dead after the second hit.</td></tr>
+    <tr><td><code>src/apps/playground.rs</code></td><td><code>props_collide_and_separate</code></td><td>Crate-ball closest-point collision separates and reverses velocity; crate-crate separates along one axis.</td></tr>
+  </table>
+  <h3>Commands</h3>
+<pre><code>cargo build --release
+cargo test --release
+powershell -ExecutionPolicy Bypass -File web\build.ps1
+
+$env:TINYTRI_FRAMES="30"
+.\target\release\playground.exe
+.\target\release\cube.exe
+.\target\release\platformer.exe
+Remove-Item Env:TINYTRI_FRAMES</code></pre>
+  <h3>Smoke history</h3>
+  <ul>
+    <li>Native release build compiles clean with no warnings.</li>
+    <li><code>cargo test --release</code>: 9 integration tests plus 2 library tests pass.</li>
+    <li>Playground headless 10 frames exits 0 at 1280x720.</li>
+    <li>Wasm instantiated in Node with stub imports; 20 frames ran, <code>tt_present</code> called each frame at 1280x720 with non-background pixels.</li>
+    <li>Interactive browser and visual play testing are still manual steps; only headless and stub-driven paths are verified automatically.</li>
+  </ul>
+  <h3>Known limits</h3>
+  <ul>
+    <li>Presenters are GDI and OpenGL 1.1 only; no Vulkan or D3D backend. 3D rasterization stays on the CPU.</li>
+    <li>Fonts are bitmap only; no TrueType rasterizer.</li>
+    <li>PPM is the only image loader; no PNG/JPEG decoder.</li>
+    <li>Playground physics is 2D, crate rotation is not simulated, and people collide with props/floor/walls but not with each other.</li>
+    <li>The platformer demo keeps its original 800x600 framebuffer; cube, playground and the web build run at 1280x720.</li>
+  </ul>
+</section>
+
+</main>
+<footer>tinytri &middot; MIT License &middot; Copyright 2026 07ryzx</footer>
+<script>
+(function () {
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('#tabs button'));
+  function select(name) {
+    buttons.forEach(function (b) {
+      var on = b.getAttribute('data-tab') === name;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      var sec = document.getElementById('tab-' + b.getAttribute('data-tab'));
+      if (sec) sec.classList.toggle('active', on);
+    });
+    if (history.replaceState) history.replaceState(null, '', '#' + name);
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { select(b.getAttribute('data-tab')); });
+  });
+  var start = (location.hash || '').replace('#', '');
+  if (start && document.getElementById('tab-' + start)) select(start);
+})();
+</script>
+</body>
+</html>

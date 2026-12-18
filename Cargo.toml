@@ -1,0 +1,32 @@
+[package]
+name = "tinytri"
+version = "0.1.0"
+edition = "2021"
+description = "Tiny zero-dependency software renderer for 2D and 3D"
+
+[lib]
+name = "tinytri"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cube"
+path = "src/bin/cube.rs"
+
+[[bin]]
+name = "platformer"
+path = "src/bin/platformer.rs"
+
+[[bin]]
+name = "playground"
+path = "src/bin/playground.rs"
+
+[[bin]]
+name = "web"
+path = "src/bin/web.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
