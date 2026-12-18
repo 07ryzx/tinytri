@@ -1,5 +1,5 @@
-
 (() => {
+  const BASE = new URL('.', document.currentScript.src);
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d', { alpha: false });
   const err = document.getElementById('err');
@@ -91,11 +91,12 @@
   const tt = { memory: null, image: null, dst: null };
 
   async function start() {
+    const url = new URL('tinytri_web.wasm', BASE).href;
     let inst;
     try {
-      inst = await WebAssembly.instantiateStreaming(fetch('tinytri_web.wasm'), imports);
+      inst = await WebAssembly.instantiateStreaming(fetch(url), imports);
     } catch (_) {
-      const buf = await (await fetch('tinytri_web.wasm')).arrayBuffer();
+      const buf = await (await fetch(url)).arrayBuffer();
       inst = await WebAssembly.instantiate(buf, imports);
     }
     const { instance } = inst;
@@ -119,6 +120,6 @@
     requestAnimationFrame(frame);
   }
   start().catch((e) => {
-    err.textContent = 'load failed: ' + e.message + ' (serve this folder over http, e.g. python -m http.server)';
+    err.textContent = 'load failed: ' + e.message;
   });
 })();

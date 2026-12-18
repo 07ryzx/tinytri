@@ -71,7 +71,7 @@
     <nav class="tabs" role="tablist" id="tabs">
       <button role="tab" aria-selected="true" data-tab="overview">Overview</button>
       <button role="tab" aria-selected="false" data-tab="start">Quick start</button>
-      <button role="tab" aria-selected="false" data-tab="playground">Playground</button>
+      <button role="tab" aria-selected="false" data-tab="freetri">freetri</button>
       <button role="tab" aria-selected="false" data-tab="2d">2D API</button>
       <button role="tab" aria-selected="false" data-tab="3d">3D API</button>
       <button role="tab" aria-selected="false" data-tab="window">Window</button>
@@ -91,8 +91,8 @@
     <div class="card"><h4>2D renderer</h4><p>Rectangles, alpha blending, circles with coverage anti-aliasing, ellipses, Bresenham lines, thick lines, triangles, sprites, bitmap text.</p></div>
     <div class="card"><h4>3D renderer</h4><p>Row-major matrices, look-at + perspective camera, near-plane clipping, backface culling, z-buffer, textured + shader materials.</p></div>
     <div class="card"><h4>Window</h4><p>Windowed (locked or resizable), maximized, borderless, fullscreen, always-on-top. GDI and OpenGL 1.1 presenters.</p></div>
-    <div class="card"><h4>Playground</h4><p>Minimal physics sandbox: standing people, cowering when hurt, limp when dead, crates and balls with colliders.</p></div>
-    <div class="card"><h4>Web</h4><p>The same playground compiled to <code>wasm32-unknown-unknown</code>, driven by a small JS shim with a virtual-key input map.</p></div>
+    <div class="card"><h4>freetri</h4><p>Plain 1280x720 2D platformer: flat blocks, a finite 3200 px level, run and jump physics, reset on fall.</p></div>
+    <div class="card"><h4>Web</h4><p><code>freetri</code> compiled to <code>wasm32-unknown-unknown</code>, driven by a small JS shim with a virtual-key input map.</p></div>
   </div>
   <h3>Repository layout</h3>
 <pre><code>Cargo.toml
@@ -110,13 +110,13 @@ src/win32/ffi.rs           raw user32 / gdi32 / opengl32 declarations
 src/win32/present.rs       GDI DIB and OpenGL presenters
 src/win32/mod.rs           Win32 window, input, mode switching
 src/wasm.rs                browser Window implementation
-src/apps/playground.rs     physics sandbox and wasm export
-src/bin/cube.rs            3D spinning cube demo
-src/bin/platformer.rs      2D side-scroller demo
-src/bin/playground.rs      native playground entry
-src/bin/web.rs             wasm entry that keeps tt_frame linked
+src/apps/freetri.rs        2D platformer logic and wasm export
+src/bin/freetri.rs         native platformer entry
+src/bin/cubetri.rs         3D spinning cube demo
+src/bin/web.rs             wasm entry and native host on port 6787
 tests/engine.rs            headless renderer tests
-web/                       browser page, shim, built wasm</code></pre>
+index.html                 web page for the wasm build
+web/                       shim, built wasm, build script</code></pre>
   <div class="note">No comments live in source files; this documentation and the README carry the explanations.</div>
 </section>
 
@@ -126,15 +126,15 @@ web/                       browser page, shim, built wasm</code></pre>
   <h3>Build</h3>
 <pre><code>cargo build --release</code></pre>
   <h3>Run</h3>
-<pre><code>cargo run --release --bin playground
-cargo run --release --bin cube
-cargo run --release --bin platformer</code></pre>
+<pre><code>cargo run --release --bin freetri
+cargo run --release --bin cubetri
+cargo run --release --bin web</code></pre>
   <h3>Test</h3>
 <pre><code>cargo test --release</code></pre>
   <h3>Headless frame cap</h3>
   <p>Every demo reads <code>TINYTRI_FRAMES</code>; when set to a positive integer the loop exits after that many presented frames and returns 0. Useful for smoke checks without a person at the keyboard.</p>
 <pre><code>$env:TINYTRI_FRAMES="30"
-.\target\release\playground.exe
+.\target\release\freetri.exe
 "exit=$LASTEXITCODE"</code></pre>
   <h3>Release profile</h3>
   <table>
@@ -148,60 +148,50 @@ cargo run --release --bin platformer</code></pre>
   <h3>Footprint</h3>
   <table>
     <tr><th>Artifact</th><th>Approx size</th><th>Notes</th></tr>
-    <tr><td><code>playground.exe</code></td><td>~187 KB</td><td>1280x720 framebuffer 3.69 MB + fallback depth path</td></tr>
-    <tr><td><code>web/tinytri_web.wasm</code></td><td>~84 KB</td><td>includes playground and renderer</td></tr>
-    <tr><td>Playground buffers</td><td>~3.7 MB</td><td>single 1280x720 u32 framebuffer</td></tr>
+    <tr><td><code>freetri.exe</code></td><td>~134 KB</td><td>1280x720 framebuffer 3.69 MB</td></tr>
+    <tr><td><code>cubetri.exe</code></td><td>~142 KB</td><td>1280x720 3D color + depth buffers 7.38 MB</td></tr>
+    <tr><td><code>web.exe</code></td><td>~265 KB</td><td>hosts the embedded site on port 6787</td></tr>
+    <tr><td><code>web/tinytri_web.wasm</code></td><td>~27 KB</td><td>includes freetri and renderer</td></tr>
     <tr><td>3D buffers</td><td>~7.4 MB at 1280x720</td><td>3.69 MB color + 3.69 MB f32 depth</td></tr>
   </table>
 </section>
 
-<section class="tab" id="tab-playground">
-  <h2>Playground</h2>
-  <p class="lead">A small physics sandbox rendered at 1280x720. People stand on their own, cower when hit, and collapse when dead. Crates and balls have colliders and interact with people and each other.</p>
+<section class="tab" id="tab-freetri">
+  <h2>freetri</h2>
+  <p class="lead">A plain finite 2D platformer rendered at 1280x720. Flat paper sky, solid ink blocks, one small player. No coins, no timer, no goal, no score: run the 3200 px level, jump the gaps, fall and you restart at the left edge.</p>
   <h3>Controls</h3>
   <table>
     <tr><th>Input</th><th>Action</th></tr>
-    <tr><td><kbd>1</kbd></td><td>Spawn a person on the floor.</td></tr>
-    <tr><td><kbd>2</kbd></td><td>Spawn a 52x52 crate from the air.</td></tr>
-    <tr><td><kbd>3</kbd></td><td>Spawn an 18 px radius ball from the air.</td></tr>
-    <tr><td>Left mouse drag</td><td>Grab the nearest body point or prop. Release to throw with pointer velocity.</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Pause or resume simulation. Drag still works while paused.</td></tr>
-    <tr><td><kbd>R</kbd></td><td>Clear all people and objects.</td></tr>
-    <tr><td><kbd>F11</kbd></td><td>Toggle fullscreen.</td></tr>
-    <tr><td><kbd>F10</kbd></td><td>Toggle borderless window.</td></tr>
-    <tr><td><kbd>F9</kbd></td><td>Maximize the window.</td></tr>
-    <tr><td><kbd>F8</kbd></td><td>Toggle always-on-top (float).</td></tr>
+    <tr><td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td><td>Run left / right.</td></tr>
+    <tr><td><kbd>Space</kbd>, <kbd>W</kbd> or <kbd>&uarr;</kbd></td><td>Jump. Hold for full height; release early to cut the arc.</td></tr>
+    <tr><td><kbd>R</kbd></td><td>Reset to the start.</td></tr>
+    <tr><td><kbd>F11</kbd> <kbd>F10</kbd> <kbd>F9</kbd> <kbd>F8</kbd></td><td>Fullscreen, borderless, maximize, always-on-top.</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Quit.</td></tr>
   </table>
-  <h3>Person states</h3>
+  <h3>Physics constants</h3>
   <table>
-    <tr><th>State</th><th>Trigger</th><th>Behavior</th><th>Color</th></tr>
-    <tr><td>Standing</td><td>Default; recovers after <code>HURT_TIME</code> = 2.6 s.</td><td>Pose spring holds feet on the floor, spine vertical, slight idle sway driven by a per-doll phase seed. Five stick constraint iterations per 1/120 s step.</td><td>Warm off-white</td></tr>
-    <tr><td>Hurt / cowering</td><td>Hit by a prop moving faster than <code>HIT_SPEED</code> = 330 px/s while <code>hit_cd</code> is zero. One hit point lost.</td><td>Pose spring switches to a crouched target: pelvis drops from floor-52 to floor-20, hands rise around the head, feet spread wide. Survives if hp remains above zero.</td><td>Pale red, angled eye marks</td></tr>
-    <tr><td>Dead</td><td>Hit again after hp reaches 0. Person starts with <code>MAX_HP</code> = 2.</td><td>Pose spring disabled permanently. Verlet integration, damped gravity, seven stick iterations, and floor/wall constraints collapse the body into a limp heap. Dead people can still be dragged and thrown.</td><td>Dull grey, flat eye marks</td></tr>
+    <tr><th>Constant</th><th>Value</th><th>Role</th></tr>
+    <tr><td><code>RUN_SPEED</code></td><td>340 px/s</td><td>Horizontal speed cap.</td></tr>
+    <tr><td><code>ACCEL_GROUND</code> / <code>ACCEL_AIR</code></td><td>2600 / 1800 px/s&sup2;</td><td>Horizontal acceleration while grounded or airborne.</td></tr>
+    <tr><td><code>FRICTION</code></td><td>2400 px/s&sup2;</td><td>Ground deceleration when no direction is held.</td></tr>
+    <tr><td><code>GRAVITY</code></td><td>2100 px/s&sup2;</td><td>Downward acceleration, terminal fall speed 1400 px/s.</td></tr>
+    <tr><td><code>JUMP_VEL</code></td><td>-760 px/s</td><td>Initial jump velocity; variable height by early release.</td></tr>
+    <tr><td><code>COYOTE</code> / <code>JUMP_BUFFER</code></td><td>0.10 / 0.12 s</td><td>Grace windows for jumping just after leaving a ledge or just before landing.</td></tr>
+    <tr><td><code>STEP</code></td><td>1/120 s</td><td>Fixed sub-step; up to 4 sub-steps per frame, delta clamped to 50 ms.</td></tr>
   </table>
-  <h3>Colliders</h3>
+  <h3>Level</h3>
   <ul>
-    <li><strong>Room</strong>: floor at <code>FLOOR_Y</code> = 648, ceiling at 0, side walls at <code>WALL_L</code> = 56 and <code>WALL_R</code> = 1224, all in logical 1280x720 space.</li>
-    <li><strong>Person</strong>: seven circle colliders at the head (r 12), chest (r 9), pelvis (r 9), hands (r 6 each), feet (r 7 each). Sticks keep the skeleton rigid: head-chest, chest-pelvis, chest-hands, pelvis-feet, head-pelvis.</li>
-    <li><strong>Crate</strong>: axis-aligned box collider 52x52, resolved against circles with closest-point tests and against other crates with minimum-overlap axis separation.</li>
-    <li><strong>Ball</strong>: circle collider radius 18, resolved against balls and crates with circle-circle and circle-box tests.</li>
-    <li><strong>Impulse response</strong>: restitution 0.5 between props, restitution 0.35 against walls, 0.26 vertical floor bounce, horizontal floor friction 0.92 per step. Props bounce off people with a 1.35 normal response and transfer a damage kick when fast enough.</li>
+    <li>World width 3200 px, ground line <code>GROUND_Y</code> = 560, player 26x38 px.</li>
+    <li>Three ground segments with two pits: 0&ndash;1010, 1180&ndash;1900, 2090&ndash;3200.</li>
+    <li>Seven floating slabs: 160x18 at (300, 430), 140x18 at (640, 340), 180x18 at (1150, 420), 150x18 at (1500, 330), 150x18 at (1760, 250), 200x18 at (2200, 420), 160x18 at (2600, 330).</li>
+    <li>Collision is axis-separated AABB against every solid, horizontal first, then vertical, with x clamped to the world.</li>
+    <li>Falling below y = 940 resets the player to x = 70. A smoothed camera follows the player and clamps to the world edges.</li>
   </ul>
-  <h3>Simulation loop</h3>
-  <p>Rendering runs at a paced 60 Hz. Physics is fixed-step at 120 Hz (<code>STEP</code> = 1/120 s), accumulated from frame delta clamped to 50 ms and capped at 8 steps per frame. Pointer velocity is smoothed 55/45 and clamped to <code>MAX_SPEED</code> = 2800 px/s for throws. Grabbed points follow the pointer while the pose spring is suspended for that doll; releasing resumes standing or cowering at the feet anchor.</p>
-  <h3>Rendering</h3>
-  <ul>
-    <li>Three-quarter dark room with wall panel seams, floor slab and 2 px top highlight.</li>
-    <li>Soft blended ellipses under every prop and person; shadow fades and shrinks with height.</li>
-    <li>Limbs drawn twice: dark outline stroke then body color; joints and head are coverage anti-aliased circles.</li>
-    <li>HUD panels: title at scale 2, live counts of alive / hurt / dead / objects, hint line at the bottom.</li>
-  </ul>
-  <h3>Inspecting the simulation</h3>
-  <p>Two unit tests live in <code>src/apps/playground.rs</code>:</p>
-<pre><code>cargo test --release doll_stands_cowers_and_dies
-cargo test --release props_collide_and_separate</code></pre>
-  <p>The first runs 240 steps and checks head height while standing, applies one hit and checks the head drops into the cower pose, applies a second hit and checks the body collapses with the pelvis near the floor. The second checks crate-ball and crate-crate resolution.</p>
+  <h3>Inspecting the physics</h3>
+  <p>Two unit tests live in <code>src/apps/freetri.rs</code>:</p>
+<pre><code>cargo test --release player_lands_and_stays_on_ground
+cargo test --release jump_lifts_off_ground</code></pre>
+  <p>The first steps 300 fixed ticks and checks the player settles on the ground line; the second checks a buffered jump produces upward velocity and clears at least 20 px.</p>
 </section>
 
 <section class="tab" id="tab-2d">
@@ -463,24 +453,26 @@ let spr = Sprite::from_rgba(2, 1, &amp;bytes);</code></pre>
 let mat = Material::textured(tex);
 let glow = Material::shader(Arc::new(|f: Frag| rgba(255, 200, 120, (180.0 * f.ndl) as u8)));</code></pre>
   <h3>Window icon and cursor</h3>
-  <p>Windows use the default arrow cursor loaded with <code>LoadCursorW(null, IDC_ARROW)</code>; no icon file is required. The browser canvas sets <code>cursor: crosshair</code> and <code>image-rendering: pixelated</code>.</p>
+  <p>Windows use the default arrow cursor loaded with <code>LoadCursorW(null, IDC_ARROW)</code>; no icon file is required. The browser canvas renders at 1:1 CSS pixel scaling of the 1280x720 backing store.</p>
 </section>
 
 <section class="tab" id="tab-web">
   <h2>Web build</h2>
-  <p class="lead">The web build compiles the same playground and renderer to WebAssembly with no JS framework, no wasm-bindgen and no external imports beyond the small shim.</p>
+  <p class="lead">The web build compiles <code>freetri</code> and the renderer to WebAssembly with no JS framework, no wasm-bindgen and no external imports beyond the small shim.</p>
   <h3>Build and run</h3>
 <pre><code>powershell -ExecutionPolicy Bypass -File web\build.ps1
-python -m http.server 8080 --directory web</code></pre>
-  <p>Open <code>http://localhost:8080/</code>. The build script runs <code>cargo build --release --target wasm32-unknown-unknown --bin web</code> and copies <code>web.wasm</code> to <code>web/tinytri_web.wasm</code>.</p>
+.\target\release\web.exe</code></pre>
+  <p><code>web.exe</code> binds <code>127.0.0.1:6787</code>, opens the default browser at <code>http://127.0.0.1:6787/</code>, and serves the page, shim, wasm, and <code>docs/</code> from memory. Any static server works too:</p>
+<pre><code>python -m http.server 8080</code></pre>
+  <p>Open <code>http://localhost:8080/</code> from the repository root. The build script runs <code>cargo build --release --target wasm32-unknown-unknown --bin web</code>, copies <code>web.wasm</code> to <code>web/tinytri_web.wasm</code>, then rebuilds <code>web.exe</code> so the embedded copy is current.</p>
   <h3>Files</h3>
   <table>
     <tr><th>File</th><th>Role</th></tr>
-    <tr><td><code>web/index.html</code></td><td>1280x720 canvas, hint line, error slot, loads the shim.</td></tr>
-    <tr><td><code>web/tinytri.js</code></td><td>Implements the <code>tinytri</code> import module, owns the rAF loop and input maps.</td></tr>
-    <tr><td><code>web/tinytri_web.wasm</code></td><td>Compiled playground; exports <code>tt_frame</code> and <code>memory</code>.</td></tr>
-    <tr><td><code>web/build.ps1</code></td><td>Rebuild and copy script.</td></tr>
-    <tr><td><code>src/bin/web.rs</code></td><td>Keeps <code>tt_frame</code> referenced so the linker exports it.</td></tr>
+    <tr><td><code>index.html</code></td><td>Minimal 1280x720 canvas page, flat colors, error slot, loads <code>web/tinytri.js</code>.</td></tr>
+    <tr><td><code>web/tinytri.js</code></td><td>Implements the <code>tinytri</code> import module, owns the rAF loop and input maps; resolves the wasm URL relative to itself.</td></tr>
+    <tr><td><code>web/tinytri_web.wasm</code></td><td>Compiled <code>freetri</code>; exports <code>tt_frame</code> and <code>memory</code>.</td></tr>
+    <tr><td><code>web/build.ps1</code></td><td>Build wasm, copy it, rebuild the native host.</td></tr>
+    <tr><td><code>src/bin/web.rs</code></td><td>On wasm: keeps <code>tt_frame</code> exported. On native: the <code>:6787</code> static host.</td></tr>
     <tr><td><code>src/wasm.rs</code></td><td>Browser <code>Window</code> implementation forwarding to the imports.</td></tr>
   </table>
   <h3>Imports (module <code>tinytri</code>)</h3>
@@ -503,16 +495,17 @@ python -m http.server 8080 --directory web</code></pre>
   <h3>Input mapping</h3>
   <ul>
     <li><code>KeyboardEvent.code</code> is translated to Win32 virtual keys: <code>KeyA..KeyZ</code>, <code>Digit0..Digit4</code>, arrows, <code>Space</code>, <code>Enter</code>, <code>Tab</code>, <code>Shift</code>, <code>Escape</code>, <code>F7..F11</code>.</li>
+    <li><code>freetri</code> reads A/D and arrows, Space/W/Up, and R; mouse and wheel imports stay available to other apps through the same shim.</li>
     <li>Pointer coordinates are scaled from the CSS-rendered canvas rect into the canvas' internal 1280x720 space.</li>
-    <li>Pointer capture keeps drag throws working when the cursor leaves the canvas; blur clears held keys and buttons.</li>
-    <li>Space, arrows, Tab and F11 call <code>preventDefault</code> so the page does not scroll or lose focus.</li>
+    <li>Space, arrows, Tab and F11 call <code>preventDefault</code> so the page does not scroll or lose focus; blur clears held keys.</li>
   </ul>
   <h3>Presentation path</h3>
   <p>The framebuffer stores <code>0xAARRGGBB</code>, which is BGRA in little-endian memory. The shim reads it as a <code>Uint32Array</code> over wasm memory and writes an <code>ImageData</code> buffer viewed as <code>Uint32Array</code>, swapping red and blue with a mask and shift, then calls <code>putImageData</code>. Streaming instantiation is attempted first, with a fetch + arrayBuffer fallback for servers that do not send <code>application/wasm</code>.</p>
-  <h3>Canvas styling</h3>
-  <p>The page fills the viewport with a dark background, centers a wrapper with <code>aspect-ratio: 1280 / 720</code> and max width 1200 px, and stretches the canvas with pixelated scaling. The hint line lists the playground controls.</p>
-  <div class="note">Serve the <code>web/</code> directory over HTTP. Opening <code>index.html</code> directly from disk usually blocks <code>fetch</code> of the wasm file due to browser file-origin rules.</div>
+  <h3>Page styling</h3>
+  <p>Flat paper <code>#f7f6f2</code>, ink <code>#161616</code>, one pixel border, no gradients. The canvas wrapper keeps a 16:9 ratio and shrinks to fit the viewport height; the header links to the docs and the GitHub repo.</p>
+  <div class="note">Open the repo root page over HTTP. Opening <code>index.html</code> directly from disk usually blocks <code>fetch</code> of the wasm file due to browser file-origin rules.</div>
 </section>
+
 
 <section class="tab" id="tab-release">
   <h2>Testing and release</h2>
@@ -529,8 +522,8 @@ python -m http.server 8080 --directory web</code></pre>
     <tr><td><code>tests/engine.rs</code></td><td><code>custom_shader_runs_per_fragment</code></td><td>A per-fragment shader closure controls final pixel color.</td></tr>
     <tr><td><code>tests/engine.rs</code></td><td><code>custom_font_roundtrip_and_draw</code></td><td>TINYFONT serialization round-trips and custom fonts draw.</td></tr>
     <tr><td><code>tests/engine.rs</code></td><td><code>sprite_from_rgba_and_ppm</code></td><td>RGBA conversion, PPM text parsing and horizontal flip.</td></tr>
-    <tr><td><code>src/apps/playground.rs</code></td><td><code>doll_stands_cowers_and_dies</code></td><td>Person stabilizes standing, drops into cower after one hit, collapses dead after the second hit.</td></tr>
-    <tr><td><code>src/apps/playground.rs</code></td><td><code>props_collide_and_separate</code></td><td>Crate-ball closest-point collision separates and reverses velocity; crate-crate separates along one axis.</td></tr>
+    <tr><td><code>src/apps/freetri.rs</code></td><td><code>player_lands_and_stays_on_ground</code></td><td>Gravity and ground collision settle the player on <code>GROUND_Y - PLAYER_H</code>.</td></tr>
+    <tr><td><code>src/apps/freetri.rs</code></td><td><code>jump_lifts_off_ground</code></td><td>Buffered jump produces upward velocity and rises more than 20 px.</td></tr>
   </table>
   <h3>Commands</h3>
 <pre><code>cargo build --release
@@ -538,25 +531,25 @@ cargo test --release
 powershell -ExecutionPolicy Bypass -File web\build.ps1
 
 $env:TINYTRI_FRAMES="30"
-.\target\release\playground.exe
-.\target\release\cube.exe
-.\target\release\platformer.exe
+.\target\release\freetri.exe
+.\target\release\cubetri.exe
 Remove-Item Env:TINYTRI_FRAMES</code></pre>
   <h3>Smoke history</h3>
   <ul>
     <li>Native release build compiles clean with no warnings.</li>
     <li><code>cargo test --release</code>: 9 integration tests plus 2 library tests pass.</li>
-    <li>Playground headless 10 frames exits 0 at 1280x720.</li>
-    <li>Wasm instantiated in Node with stub imports; 20 frames ran, <code>tt_present</code> called each frame at 1280x720 with non-background pixels.</li>
-    <li>Interactive browser and visual play testing are still manual steps; only headless and stub-driven paths are verified automatically.</li>
+    <li><code>freetri.exe</code> and <code>cubetri.exe</code> complete 10 headless frames and exit 0 at 1280x720.</li>
+    <li><code>web.exe</code> binds <code>127.0.0.1:6787</code> and returns 200 for <code>/</code>, the shim, the wasm, and <code>/docs/index.html</code>.</li>
+    <li>Wasm instantiated in Node with stub imports; frames ran with <code>tt_present</code> called at 1280x720, and the built page's fetch paths were checked against the host routes.</li>
+    <li>Interactive browser play testing is still a manual step; headless and stub-driven paths are what run automatically.</li>
   </ul>
   <h3>Known limits</h3>
   <ul>
     <li>Presenters are GDI and OpenGL 1.1 only; no Vulkan or D3D backend. 3D rasterization stays on the CPU.</li>
     <li>Fonts are bitmap only; no TrueType rasterizer.</li>
     <li>PPM is the only image loader; no PNG/JPEG decoder.</li>
-    <li>Playground physics is 2D, crate rotation is not simulated, and people collide with props/floor/walls but not with each other.</li>
-    <li>The platformer demo keeps its original 800x600 framebuffer; cube, playground and the web build run at 1280x720.</li>
+    <li><code>freetri</code> has no moving platforms, no enemies, and no goals by design; the level is fixed data in the binary.</li>
+    <li>All demos and the web build render at 1280x720.</li>
   </ul>
 </section>
 

@@ -1,2 +1,1 @@
-
-pub mod playground;
+pub mod freetri;

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>freetri · tinytri</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #f7f6f2; color: #161616; }
+  body { display: flex; flex-direction: column; min-height: 100vh; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  header { display: flex; align-items: baseline; justify-content: space-between; padding: 20px 28px; }
+  .brand { font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  .brand span { color: #8b8b86; font-weight: 400; margin-left: 8px; }
+  nav { display: flex; gap: 20px; }
+  a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: currentColor; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 28px 24px; gap: 12px; }
+  #wrap { width: min(100%, 1120px, calc((100vh - 170px) * 16 / 9)); aspect-ratio: 1280 / 720; background: #f4f2ec; border: 1px solid #dcdad3; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  footer { display: flex; justify-content: space-between; padding: 0 28px 20px; color: #8b8b86; }
+  #err { color: #a33; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">tinytri<span>software renderer</span></div>
+  <nav>
+    <a href="docs/index.html">docs</a>
+    <a href="https://github.com/07ryzx/tinytri">github</a>
+  </nav>
+</header>
+<main>
+  <div id="wrap"><canvas id="c" width="1280" height="720" tabindex="0"></canvas></div>
+  <div id="hint">freetri &nbsp;·&nbsp; A D / arrows move &nbsp;·&nbsp; space jump &nbsp;·&nbsp; r reset</div>
+  <div id="err"></div>
+</main>
+<footer><span>MIT · 07ryzx</span><span>wasm32 · no dependencies</span></footer>
+<script src="web/tinytri.js"></script>
+</body>
+</html>

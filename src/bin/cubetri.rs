@@ -8,7 +8,7 @@ const W: usize = 1280;
 const H: usize = 720;
 
 fn main() {
-    let mut win = Window::new("tinytri - spinning cube", WindowOptions::new(W, H));
+    let mut win = Window::new("cubetri", WindowOptions::new(W, H));
     let mut fb = Framebuffer::new(W, H);
     let mut r3d = Renderer3D::new(W, H);
     let cube = Mesh::cube(1.0);
@@ -49,8 +49,8 @@ fn main() {
         r3d.draw_mesh(&mut fb, &cam, &cube, &model);
 
         fb.fill_rect_blend(12, 12, 252, 44, rgba(8, 10, 20, 170));
-        fb.draw_text(24, 20, 2, "TINYTRI 3D", rgb(255, 255, 255));
-        fb.draw_text(24, 38, 1, "SPINNING CUBE  ESC TO QUIT", rgb(170, 180, 210));
+        fb.draw_text(24, 20, 2, "CUBETRI", rgb(255, 255, 255));
+        fb.draw_text(24, 38, 1, "CUBETRI  ESC TO QUIT", rgb(170, 180, 210));
 
         fps_text.clear();
         let _ = write!(fps_text, "FPS {}", fps.round() as i32);

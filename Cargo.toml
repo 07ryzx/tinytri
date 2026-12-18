@@ -9,16 +9,12 @@ name = "tinytri"
 path = "src/lib.rs"
 
 [[bin]]
-name = "cube"
-path = "src/bin/cube.rs"
+name = "cubetri"
+path = "src/bin/cubetri.rs"
 
 [[bin]]
-name = "platformer"
-path = "src/bin/platformer.rs"
-
-[[bin]]
-name = "playground"
-path = "src/bin/playground.rs"
+name = "freetri"
+path = "src/bin/freetri.rs"
 
 [[bin]]
 name = "web"
