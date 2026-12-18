@@ -3,38 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>freetri · tinytri</title>
+<title>tinytri</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; background: #f7f6f2; color: #161616; }
-  body { display: flex; flex-direction: column; min-height: 100vh; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
-  header { display: flex; align-items: baseline; justify-content: space-between; padding: 20px 28px; }
+  html, body { margin: 0; background: #f7f6f2; color: #161616; }
+  body { font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  a { color: inherit; text-decoration: none; border-bottom: 1px solid #c9c6bc; }
+  a:hover { border-bottom-color: #161616; }
+  header { display: flex; align-items: baseline; justify-content: space-between; padding: 20px 28px; border-bottom: 1px solid #e4e2db; }
   .brand { font-size: 15px; font-weight: 600; letter-spacing: .02em; }
-  .brand span { color: #8b8b86; font-weight: 400; margin-left: 8px; }
   nav { display: flex; gap: 20px; }
-  a { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
-  a:hover { border-bottom-color: currentColor; }
-  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 28px 24px; gap: 12px; }
-  #wrap { width: min(100%, 1120px, calc((100vh - 170px) * 16 / 9)); aspect-ratio: 1280 / 720; background: #f4f2ec; border: 1px solid #dcdad3; }
-  canvas { display: block; width: 100%; height: 100%; outline: none; }
-  footer { display: flex; justify-content: space-between; padding: 0 28px 20px; color: #8b8b86; }
-  #err { color: #a33; min-height: 1.5em; }
+  main { max-width: 880px; margin: 0 auto; padding: 72px 28px 64px; }
+  h1 { font-size: 44px; line-height: 1.05; margin: 0 0 14px; letter-spacing: -0.02em; font-weight: 600; }
+  .lead { font-size: 15px; color: #55534d; margin: 0 0 28px; max-width: 560px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 64px; }
+  .cta a { border: 1px solid #161616; padding: 8px 16px; }
+  .cta a.primary { background: #161616; color: #f7f6f2; }
+  .cta a:hover { background: #161616; color: #f7f6f2; }
+  h2 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8b8b86; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 56px; }
+  .card { border: 1px solid #dcdad3; padding: 18px 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .card p { margin: 0 0 14px; color: #55534d; }
+  pre { margin: 0; padding: 16px 18px; background: #efede6; border: 1px solid #dcdad3; overflow-x: auto; font: inherit; line-height: 1.8; }
+  .meta { display: flex; justify-content: space-between; gap: 16px; color: #8b8b86; padding-top: 18px; border-top: 1px solid #e4e2db; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 34px; } main { padding-top: 48px; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">tinytri<span>software renderer</span></div>
+  <div class="brand">tinytri</div>
   <nav>
-    <a href="docs/index.html">docs</a>
+    <a href="webplay/">webplay</a>
+    <a href="docs/">docs</a>
     <a href="https://github.com/07ryzx/tinytri">github</a>
   </nav>
 </header>
 <main>
-  <div id="wrap"><canvas id="c" width="1280" height="720" tabindex="0"></canvas></div>
-  <div id="hint">freetri &nbsp;·&nbsp; A D / arrows move &nbsp;·&nbsp; space jump &nbsp;·&nbsp; r reset</div>
-  <div id="err"></div>
+  <h1>a tiny 2d and 3d software renderer in rust.</h1>
+  <p class="lead">framebuffer, sprites, meshes, textures, matrices, z-buffer. zero dependencies. runs native on windows and in the browser as wasm.</p>
+  <div class="cta">
+    <a class="primary" href="webplay/">play in browser</a>
+    <a href="docs/">read the docs</a>
+    <a href="https://github.com/07ryzx/tinytri">source</a>
+  </div>
+
+  <h2>demos</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>freetri</h3>
+      <p>a small 2d platformer. fixed-step physics, coyote time, jump buffer, render interpolation. move with a d or arrows, jump with space.</p>
+      <a href="webplay/?demo=freetri">play freetri</a>
+    </div>
+    <div class="card">
+      <h3>tinyblend</h3>
+      <p>a blender-lite 3d editor. model primitives, edit vertices, extrude, subdivide, sculpt, texture, shade, rig, pose, keyframe and export obj.</p>
+      <a href="webplay/?demo=tinyblend">open tinyblend</a>
+    </div>
+  </div>
+
+  <h2>run it</h2>
+  <pre>cargo run --release --bin freetri
+cargo run --release --bin tinyblend
+cargo run --release --bin web</pre>
+  <p class="lead" style="margin-top:16px">web serves this site and webplay at http://127.0.0.1:6787 and embeds the wasm build.</p>
+
+  <div class="meta">
+    <span>MIT · 07ryzx</span>
+    <span>rust · wasm32 · no dependencies</span>
+  </div>
 </main>
-<footer><span>MIT · 07ryzx</span><span>wasm32 · no dependencies</span></footer>
-<script src="web/tinytri.js"></script>
 </body>
 </html>

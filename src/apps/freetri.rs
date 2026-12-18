@@ -11,12 +11,12 @@ const INK: u32 = 0xFF1C1C1E;
 const MUTED: u32 = 0xFF8A8A86;
 const PLAYER_W: f32 = 26.0;
 const PLAYER_H: f32 = 38.0;
-const RUN_SPEED: f32 = 340.0;
-const ACCEL_GROUND: f32 = 2600.0;
-const ACCEL_AIR: f32 = 1800.0;
-const FRICTION: f32 = 2400.0;
-const GRAVITY: f32 = 2100.0;
-const JUMP_VEL: f32 = -760.0;
+const RUN_SPEED: f32 = 330.0;
+const ACCEL_GROUND: f32 = 3000.0;
+const ACCEL_AIR: f32 = 2300.0;
+const FRICTION: f32 = 3600.0;
+const GRAVITY: f32 = 2200.0;
+const JUMP_VEL: f32 = -780.0;
 const COYOTE: f32 = 0.1;
 const JUMP_BUFFER: f32 = 0.12;
 const STEP: f32 = 1.0 / 120.0;
@@ -61,8 +61,8 @@ impl Player {
             y: GROUND_Y - PLAYER_H,
             vx: 0.0,
             vy: 0.0,
-            on_ground: false,
-            coyote: 0.0,
+            on_ground: true,
+            coyote: COYOTE,
             jump_buffer: 0.0,
             facing: 1.0,
         }
@@ -72,6 +72,9 @@ impl Player {
 pub struct Game {
     pub fb: Framebuffer,
     player: Player,
+    prev_pos: (f32, f32),
+    alpha: f32,
+    acc: f32,
     solids: Vec<Solid>,
     camera: f32,
 }
@@ -98,6 +101,9 @@ impl Game {
         Game {
             fb: Framebuffer::new(w, h),
             player: Player::new(),
+            prev_pos: (70.0, GROUND_Y - PLAYER_H),
+            alpha: 0.0,
+            acc: 0.0,
             solids,
             camera: 0.0,
         }
@@ -105,22 +111,51 @@ impl Game {
 
     pub fn restart(&mut self) {
         self.player = Player::new();
+        self.prev_pos = (self.player.x, self.player.y);
+        self.alpha = 0.0;
+        self.acc = 0.0;
         self.camera = 0.0;
     }
 
-    fn update(&mut self, dt: f32, input: Input) {
-        let dt = dt.clamp(0.0, 0.05);
+    fn advance(&mut self, dt: f32, input: Input) {
+        let dt = dt.clamp(0.0, 0.1);
+        self.prev_pos = (self.player.x, self.player.y);
+        self.acc += dt;
+        let mut steps = 0usize;
+        let mut pressed_left = input.jump_pressed;
+        while self.acc >= STEP && steps < 12 {
+            let sub = Input { jump_pressed: pressed_left, ..input };
+            pressed_left = false;
+            self.step(STEP, sub);
+            self.acc -= STEP;
+            steps += 1;
+            if self.player.y > H as f32 + 220.0 {
+                self.restart();
+                return;
+            }
+        }
+        if steps == 12 {
+            self.acc = 0.0;
+        }
+        self.alpha = (self.acc / STEP).clamp(0.0, 1.0);
+        let target = (self.player.x + PLAYER_W * 0.5 - W as f32 * 0.5).clamp(0.0, WORLD_W - W as f32);
+        self.camera += (target - self.camera) * (1.0 - (-14.0 * dt).exp());
+    }
+
+    fn step(&mut self, dt: f32, input: Input) {
         let p = &mut self.player;
         let dir = (input.right as i32 - input.left as i32) as f32;
         if dir != 0.0 {
             let accel = if p.on_ground { ACCEL_GROUND } else { ACCEL_AIR };
             p.vx += dir * accel * dt;
             p.facing = dir;
+            if p.vx.abs() > RUN_SPEED {
+                p.vx = p.vx.signum() * RUN_SPEED;
+            }
         } else if p.on_ground {
             let decel = FRICTION * dt;
             p.vx = if p.vx.abs() <= decel { 0.0 } else { p.vx - p.vx.signum() * decel };
         }
-        p.vx = p.vx.clamp(-RUN_SPEED, RUN_SPEED);
 
         if input.jump_pressed {
             p.jump_buffer = JUMP_BUFFER;
@@ -137,24 +172,8 @@ impl Game {
         if !input.jump && p.vy < -260.0 {
             p.vy += GRAVITY * 1.8 * dt;
         }
-
         p.vy = (p.vy + GRAVITY * dt).min(1400.0);
-        let steps = ((dt / STEP).ceil() as usize).clamp(1, 4);
-        let sub = dt / steps as f32;
-        for _ in 0..steps {
-            self.move_player(sub);
-        }
 
-        if self.player.y > H as f32 + 220.0 {
-            self.restart();
-            return;
-        }
-        let target = (self.player.x + PLAYER_W * 0.5 - W as f32 * 0.5).clamp(0.0, WORLD_W - W as f32);
-        self.camera += (target - self.camera) * (1.0 - (-12.0 * dt).exp());
-    }
-
-    fn move_player(&mut self, dt: f32) {
-        let p = &mut self.player;
         let dx = p.vx * dt;
         p.x += dx;
         for s in &self.solids {
@@ -168,9 +187,11 @@ impl Game {
             }
         }
         p.x = p.x.clamp(0.0, WORLD_W - PLAYER_W);
-        p.on_ground = false;
+
         let dy = p.vy * dt;
         p.y += dy;
+        let was_ground = p.on_ground;
+        p.on_ground = false;
         for s in &self.solids {
             if s.overlaps(p.x, p.y, PLAYER_W, PLAYER_H) {
                 if dy > 0.0 {
@@ -180,6 +201,13 @@ impl Game {
                     p.y = s.y + s.h;
                 }
                 p.vy = 0.0;
+            }
+        }
+        if was_ground && !p.on_ground && p.vy >= 0.0 {
+            if self.solids.iter().any(|s| {
+                (p.x + PLAYER_W > s.x) && (p.x < s.x + s.w) && ((p.y + PLAYER_H) - s.y).abs() < 0.75
+            }) {
+                p.on_ground = true;
             }
         }
     }
@@ -197,7 +225,7 @@ impl Game {
             jump: win.key_down(vk::SPACE) || win.key_down(vk::W) || win.key_down(vk::UP),
             jump_pressed: win.key_pressed(vk::SPACE) || win.key_pressed(vk::W) || win.key_pressed(vk::UP),
         };
-        self.update(dt, input);
+        self.advance(dt, input);
         self.render();
         true
     }
@@ -220,23 +248,25 @@ impl Game {
             fb.fill_rect(x, y, sw, sh, INK);
         }
 
-        let p = &self.player;
-        let px = ((p.x - cam) * sx).round() as i32;
-        let py = (p.y * sy).round() as i32;
+        let a = self.alpha;
+        let rx = self.prev_pos.0 + (self.player.x - self.prev_pos.0) * a;
+        let ry = self.prev_pos.1 + (self.player.y - self.prev_pos.1) * a;
+        let px = ((rx - cam) * sx).round() as i32;
+        let py = (ry * sy).round() as i32;
         let pw = (PLAYER_W * sx).round() as i32;
         let ph = (PLAYER_H * sy).round() as i32;
         fb.fill_rect(px, py, pw, ph, INK);
-        let eye_x = if p.facing >= 0.0 { px + pw - 8 } else { px + 4 };
+        let eye_x = if self.player.facing >= 0.0 { px + pw - 8 } else { px + 4 };
         fb.fill_rect(eye_x, py + 9, 4, 4, SKY);
 
         fb.draw_text(24, 20, 2, "freetri", INK);
-        let hint = "A D / ARROWS   SPACE JUMP   R RESET";
+        let hint = "a d / arrows  space jump  r reset";
         let hw = Framebuffer::text_width(hint, 1);
         fb.draw_text(fb.w as i32 - hw - 24, 26, 1, hint, MUTED);
     }
 }
 
-fn window_options() -> WindowOptions {
+pub fn window_options() -> WindowOptions {
     WindowOptions {
         width: W,
         height: H,
@@ -280,7 +310,7 @@ pub mod web {
     }
 
     #[no_mangle]
-    pub extern "C" fn tt_frame(dt_ms: f32) -> i32 {
+    pub extern "C" fn tt_freetri_frame(dt_ms: f32) -> i32 {
         APP.with(|cell| {
             let mut slot = cell.borrow_mut();
             if slot.is_none() {
@@ -306,7 +336,7 @@ mod tests {
     fn player_lands_and_stays_on_ground() {
         let mut g = Game::new(W, H);
         for _ in 0..300 {
-            g.update(STEP, Input::default());
+            g.step(STEP, Input::default());
         }
         assert!(g.player.on_ground, "player should land");
         assert!((g.player.y - (GROUND_Y - PLAYER_H)).abs() < 2.0, "y {}", g.player.y);
@@ -316,15 +346,48 @@ mod tests {
     fn jump_lifts_off_ground() {
         let mut g = Game::new(W, H);
         for _ in 0..120 {
-            g.update(STEP, Input::default());
+            g.step(STEP, Input::default());
         }
         let start = g.player.y;
         let input = Input { jump: true, jump_pressed: true, ..Input::default() };
-        g.update(STEP, input);
+        g.step(STEP, input);
         assert!(g.player.vy < 0.0, "vy {}", g.player.vy);
         for _ in 0..20 {
-            g.update(STEP, Input { jump: true, ..Input::default() });
+            g.step(STEP, Input { jump: true, ..Input::default() });
         }
         assert!(g.player.y < start - 20.0, "player should rise");
+    }
+
+    #[test]
+    fn grounded_at_sixty_hz_frames() {
+        let mut g = Game::new(W, H);
+        for _ in 0..60 {
+            g.advance(1.0 / 60.0, Input::default());
+        }
+        assert!(g.player.on_ground, "must still be grounded after multi-step frames");
+        let start_y = g.player.y;
+        g.advance(1.0 / 60.0, Input { jump: true, jump_pressed: true, ..Input::default() });
+        for _ in 0..10 {
+            g.advance(1.0 / 60.0, Input { jump: true, ..Input::default() });
+        }
+        assert!(g.player.y < start_y - 30.0, "jump must lift at 60hz, y {}", g.player.y);
+    }
+
+    #[test]
+    fn release_stops_without_sliding() {
+        let mut g = Game::new(W, H);
+        for _ in 0..30 {
+            g.advance(1.0 / 60.0, Input::default());
+        }
+        for _ in 0..20 {
+            g.advance(1.0 / 60.0, Input { right: true, ..Input::default() });
+        }
+        let release_x = g.player.x;
+        for _ in 0..30 {
+            g.advance(1.0 / 60.0, Input::default());
+        }
+        let drift = g.player.x - release_x;
+        assert!(drift < 24.0, "drift after release {drift}");
+        assert_eq!(g.player.vx, 0.0, "friction must stop the player");
     }
 }

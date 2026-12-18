@@ -1,7 +1,13 @@
 #[cfg(target_arch = "wasm32")]
 fn main() {
-    let keep: extern "C" fn(f32) -> i32 = tinytri::apps::freetri::web::tt_frame;
+    let keep: extern "C" fn(f32) -> i32 = tinytri::apps::freetri::web::tt_freetri_frame;
     std::hint::black_box(keep);
+    let keep3d: extern "C" fn(f32) -> i32 = tinytri::apps::tinyblend::tt_tinyblend_frame;
+    std::hint::black_box(keep3d);
+    let keep_import: extern "C" fn(*const u8, usize) -> i32 = tinytri::apps::tinyblend::tt_import;
+    std::hint::black_box(keep_import);
+    let keep_alloc: extern "C" fn(usize) -> *mut u8 = tinytri::apps::tinyblend::tt_alloc;
+    std::hint::black_box(keep_alloc);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -15,6 +21,7 @@ mod host {
     use std::net::{TcpListener, TcpStream};
 
     const INDEX: &[u8] = include_bytes!("../../index.html");
+    const WEBPLAY: &[u8] = include_bytes!("../../webplay/index.html");
     const SCRIPT: &[u8] = include_bytes!("../../web/tinytri.js");
     const WASM: &[u8] = include_bytes!("../../web/tinytri_web.wasm");
     const DOCS: &[u8] = include_bytes!("../../docs/index.html");
@@ -59,6 +66,7 @@ mod host {
         let path = target.split('?').next().unwrap_or("/");
         let (status, ctype, body): (&str, &str, &[u8]) = match path {
             "/" | "/index.html" => ("200 OK", "text/html; charset=utf-8", INDEX),
+            "/webplay" | "/webplay/" | "/webplay/index.html" => ("200 OK", "text/html; charset=utf-8", WEBPLAY),
             "/docs" | "/docs/" | "/docs/index.html" => ("200 OK", "text/html; charset=utf-8", DOCS),
             "/web/tinytri.js" | "/tinytri.js" => ("200 OK", "text/javascript; charset=utf-8", SCRIPT),
             "/web/tinytri_web.wasm" | "/tinytri_web.wasm" => ("200 OK", "application/wasm", WASM),
