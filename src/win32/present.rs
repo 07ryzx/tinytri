@@ -2,7 +2,9 @@
 use std::ffi::c_void;
 
 use super::ffi::*;
+use super::vulkan::VulkanPresenter;
 use crate::fb::Framebuffer;
+use crate::window::PresentMode;
 
 pub fn letterbox(fw: f32, fh: f32, cw: f32, ch: f32) -> (i32, i32, i32, i32) {
     if cw <= 0.0 || ch <= 0.0 || fw <= 0.0 || fh <= 0.0 {
@@ -17,6 +19,7 @@ pub fn letterbox(fw: f32, fh: f32, cw: f32, ch: f32) -> (i32, i32, i32, i32) {
 }
 
 pub enum Presenter {
+    Vulkan(VulkanPresenter),
     Gdi {
         mem_dc: HDC,
         bitmap: HBITMAP,
@@ -114,29 +117,93 @@ impl Presenter {
         }
     }
 
-    pub fn create(wnd_dc: HDC, width: usize, height: usize, prefer_gl: bool) -> Option<Presenter> {
-        if prefer_gl {
-            if let Some(p) = Presenter::new_gl(wnd_dc) {
-                return Some(p);
+    pub fn create(
+        hinst: HINSTANCE,
+        hwnd: HWND,
+        wnd_dc: HDC,
+        width: usize,
+        height: usize,
+        mode: PresentMode,
+    ) -> Option<Presenter> {
+        match mode {
+            PresentMode::Gdi => Presenter::new_gdi(wnd_dc, width, height),
+            PresentMode::OpenGl => {
+                Presenter::new_gl(wnd_dc).or_else(|| Presenter::new_gdi(wnd_dc, width, height))
             }
+            PresentMode::Vulkan => VulkanPresenter::new(hinst, hwnd, width, height)
+                .map(Presenter::Vulkan)
+                .or_else(|| Presenter::new_gl(wnd_dc))
+                .or_else(|| Presenter::new_gdi(wnd_dc, width, height)),
+            PresentMode::Auto => VulkanPresenter::new(hinst, hwnd, width, height)
+                .map(Presenter::Vulkan)
+                .or_else(|| Presenter::new_gl(wnd_dc))
+                .or_else(|| Presenter::new_gdi(wnd_dc, width, height)),
         }
-        Presenter::new_gdi(wnd_dc, width, height)
     }
 
     pub fn is_gl(&self) -> bool {
-        matches!(self, Presenter::Gl { .. })
+        matches!(self, Presenter::Gl { .. } | Presenter::Vulkan(_))
+    }
+
+    pub fn backend_name(&self) -> &'static str {
+        match self {
+            Presenter::Vulkan(_) => "vulkan",
+            Presenter::Gl { .. } => "opengl",
+            Presenter::Gdi { .. } => "gdi",
+            Presenter::None => "none",
+        }
+    }
+
+    pub fn set_vsync(&mut self, vsync: bool) {
+        unsafe {
+            match self {
+                Presenter::Vulkan(vk) => vk.set_vsync(vsync),
+                Presenter::Gl { .. } => {
+                    let name = b"wglSwapIntervalEXT\0";
+                    let f = wglGetProcAddress(name.as_ptr() as *const i8);
+                    let bogus = |p: *const c_void| {
+                        p.is_null() || p as usize == 1 || p as usize == 2 || p as usize == 3 || p as usize == usize::MAX
+                    };
+                    if !bogus(f) {
+                        let swap_interval: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(f);
+                        swap_interval(if vsync { 1 } else { 0 });
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     pub fn present(&mut self, wnd_dc: HDC, fb: &Framebuffer, cw: i32, ch: i32, view: (i32, i32, i32, i32)) {
+        if cw <= 1 || ch <= 1 {
+            return;
+        }
         let (dx, dy, dw, dh) = view;
         unsafe {
             match self {
+                Presenter::Vulkan(vk) => {
+                    vk.present(fb, cw, ch, view);
+                }
                 Presenter::Gdi { mem_dc, bits, .. } => {
                     let n = fb.px.len();
                     std::ptr::copy_nonoverlapping(fb.px.as_ptr(), *bits, n);
                     if dx == 0 && dy == 0 && dw == fb.w as i32 && dh == fb.h as i32 {
                         BitBlt(wnd_dc, 0, 0, dw, dh, *mem_dc, 0, 0, SRCCOPY);
                     } else {
+                        // Clear letterbox bands so maximize/fullscreen never shows stale pixels
+                        const BLACKNESS: DWORD = 0x0000_0042;
+                        if dy > 0 {
+                            BitBlt(wnd_dc, 0, 0, cw, dy, *mem_dc, 0, 0, BLACKNESS);
+                        }
+                        if dy + dh < ch {
+                            BitBlt(wnd_dc, 0, dy + dh, cw, ch - (dy + dh), *mem_dc, 0, 0, BLACKNESS);
+                        }
+                        if dx > 0 {
+                            BitBlt(wnd_dc, 0, dy, dx, dh, *mem_dc, 0, 0, BLACKNESS);
+                        }
+                        if dx + dw < cw {
+                            BitBlt(wnd_dc, dx + dw, dy, cw - (dx + dw), dh, *mem_dc, 0, 0, BLACKNESS);
+                        }
                         SetStretchBltMode(wnd_dc, 3);
                         StretchBlt(wnd_dc, dx, dy, dw, dh, *mem_dc, 0, 0, fb.w as i32, fb.h as i32, SRCCOPY);
                     }
@@ -212,6 +279,7 @@ impl Drop for Presenter {
     fn drop(&mut self) {
         unsafe {
             match self {
+                Presenter::Vulkan(_) => {}
                 Presenter::Gdi { mem_dc, bitmap, old_bitmap, .. } => {
                     SelectObject(*mem_dc, *old_bitmap);
                     DeleteObject(*bitmap);

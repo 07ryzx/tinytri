@@ -1,11 +1,56 @@
 use crate::fb::{lerp_color, rgb, rgba, Framebuffer};
 use crate::math::{Mat4, Vec3};
-use crate::mesh3d::{Camera, Mesh, Renderer3D};
-use crate::window::{PresentMode, WindowMode, WindowOptions};
+use crate::mesh3d::{Camera, Frag, Material, Mesh, Renderer3D, Shader};
+use crate::window::{vk, PresentMode, WindowMode, WindowOptions};
 use crate::Window;
+use std::sync::Arc;
 
 pub const W: usize = 1280;
 pub const H: usize = 720;
+
+const FACE_NAMES: [&str; 6] = ["+x right", "-x left", "+y top", "-y bottom", "+z front", "-z back"];
+
+const PALETTE: [(u32, &str); 8] = [
+    (0xFFE8524A, "red"),
+    (0xFFF4B042, "amber"),
+    (0xFF50B27A, "green"),
+    (0xFF4884E0, "blue"),
+    (0xFF7C60D2, "violet"),
+    (0xFFF0EADC, "cream"),
+    (0xFF2A9D8F, "teal"),
+    (0xFF1C1C1E, "ink"),
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shading {
+    Flat,
+    Dynamic,
+    Realistic,
+    Toon,
+    Unlit,
+}
+
+impl Shading {
+    fn name(self) -> &'static str {
+        match self {
+            Shading::Flat => "flat",
+            Shading::Dynamic => "dynamic",
+            Shading::Realistic => "realistic",
+            Shading::Toon => "toon",
+            Shading::Unlit => "unlit",
+        }
+    }
+
+    fn next(self) -> Self {
+        match self {
+            Shading::Flat => Shading::Dynamic,
+            Shading::Dynamic => Shading::Realistic,
+            Shading::Realistic => Shading::Toon,
+            Shading::Toon => Shading::Unlit,
+            Shading::Unlit => Shading::Flat,
+        }
+    }
+}
 
 pub struct App {
     fb: Framebuffer,
@@ -14,8 +59,12 @@ pub struct App {
     cam: Camera,
     sky: Vec<u32>,
     angle: f32,
+    light_t: f32,
     fps: f32,
-    frame: usize,
+    backend: &'static str,
+    shading: Shading,
+    face_sel: usize,
+    face_pal: [usize; 6],
 }
 
 impl App {
@@ -25,15 +74,30 @@ impl App {
         let sky: Vec<u32> = (0..H)
             .map(|y| lerp_color(top, bottom, y as f32 / (H - 1) as f32))
             .collect();
-        App {
+        let face_pal = [0, 4, 5, 2, 1, 3];
+        let mut app = App {
             fb: Framebuffer::new(W, H),
             r3d: Renderer3D::new(W, H),
             cube: Mesh::cube(1.0),
             cam: Camera::look_at(Vec3::new(0.0, 1.25, 4.8), Vec3::ZERO),
             sky,
             angle: 0.6,
+            light_t: 0.0,
             fps: 60.0,
-            frame: 0,
+            backend: "cpu",
+            shading: Shading::Flat,
+            face_sel: 0,
+            face_pal,
+        };
+        app.apply_face_colors();
+        app
+    }
+
+    fn apply_face_colors(&mut self) {
+        for face in 0..6 {
+            let color = PALETTE[self.face_pal[face]].0;
+            self.cube.tris[face * 2].color = color;
+            self.cube.tris[face * 2 + 1].color = color;
         }
     }
 
@@ -41,36 +105,145 @@ impl App {
         if !win.pump() {
             return false;
         }
+        self.backend = win.backend_name();
         let dt = dt.clamp(0.0, 0.1);
         if dt > 0.0 {
             self.fps += (1.0 / dt - self.fps) * 0.08;
         }
         self.angle += dt * 0.85;
+        self.light_t += dt * 1.35;
+
+        // Shading mode shortcuts
+        if win.key_pressed(vk::DIGIT1) { self.shading = Shading::Flat; }
+        if win.key_pressed(vk::DIGIT2) { self.shading = Shading::Dynamic; }
+        if win.key_pressed(vk::DIGIT3) { self.shading = Shading::Realistic; }
+        if win.key_pressed(vk::DIGIT4) { self.shading = Shading::Toon; }
+        if win.key_pressed(vk::DIGIT5) { self.shading = Shading::Unlit; }
+        if win.key_pressed(vk::TAB) || win.key_pressed(vk::S) {
+            self.shading = self.shading.next();
+        }
+
+        // Face selection & color cycling
+        if win.key_pressed(vk::UP) || win.key_pressed(vk::W) {
+            self.face_sel = (self.face_sel + 5) % 6;
+        }
+        if win.key_pressed(vk::DOWN) {
+            self.face_sel = (self.face_sel + 1) % 6;
+        }
+        if win.key_pressed(vk::RIGHT) || win.key_pressed(vk::D) {
+            self.face_pal[self.face_sel] = (self.face_pal[self.face_sel] + 1) % PALETTE.len();
+            self.apply_face_colors();
+        }
+        if win.key_pressed(vk::LEFT) || win.key_pressed(vk::A) {
+            self.face_pal[self.face_sel] = (self.face_pal[self.face_sel] + PALETTE.len() - 1) % PALETTE.len();
+            self.apply_face_colors();
+        }
+        if win.key_pressed(vk::R) {
+            self.face_pal = [0, 4, 5, 2, 1, 3];
+            self.shading = Shading::Flat;
+            self.apply_face_colors();
+        }
+        if win.key_pressed(vk::F11) {
+            let next = if win.mode() == WindowMode::Fullscreen { WindowMode::Windowed } else { WindowMode::Fullscreen };
+            win.set_mode(next);
+        }
+        if win.key_pressed(vk::F9) {
+            win.set_maximized();
+        }
+
         self.render();
-        self.frame += 1;
         true
     }
 
     fn render(&mut self) {
         let fb = &mut self.fb;
         for (y, c) in self.sky.iter().enumerate() {
-            fb.fill_rect(0, y as i32, W as i32, 1, *c);
+            let row = y * fb.w;
+            fb.px[row..row + fb.w].fill(*c);
         }
+
         self.r3d.begin();
         let model = Mat4::rotation_y(self.angle).mul(&Mat4::rotation_x(self.angle * 0.55));
-        self.r3d.draw_mesh(fb, &self.cam, &self.cube, &model);
-        fb.fill_rect_blend(12, 12, 236, 44, rgba(8, 10, 20, 170));
+        let mat = match self.shading {
+            Shading::Flat => {
+                self.r3d.light = Vec3::new(0.45, 0.8, 0.55).normalize();
+                self.r3d.ambient = 0.26;
+                self.r3d.diffuse = 0.86;
+                Material::default()
+            }
+            Shading::Dynamic => {
+                self.r3d.light = Vec3::new(self.light_t.cos() * 0.9, 0.65, self.light_t.sin() * 0.9).normalize();
+                self.r3d.ambient = 0.20;
+                self.r3d.diffuse = 0.95;
+                Material::default()
+            }
+            Shading::Realistic => {
+                self.r3d.light = Vec3::new(self.light_t.cos() * 0.7, 0.85, 0.65).normalize();
+                self.r3d.ambient = 0.16;
+                self.r3d.diffuse = 0.88;
+                let sh: Shader = Arc::new(|f: Frag| {
+                    let r = ((f.base >> 16) & 0xFF) as f32;
+                    let g = ((f.base >> 8) & 0xFF) as f32;
+                    let b = (f.base & 0xFF) as f32;
+                    // Soft ambient + diffuse + specular + subtle Fresnel-like vignette
+                    let diff = 0.18 + 0.74 * f.ndl;
+                    let spec = f.ndl.powf(18.0) * 140.0;
+                    let rr = (r * diff + spec).clamp(0.0, 255.0) as u32;
+                    let gg = (g * diff + spec).clamp(0.0, 255.0) as u32;
+                    let bb = (b * diff + spec * 1.05).clamp(0.0, 255.0) as u32;
+                    0xFF00_0000 | (rr << 16) | (gg << 8) | bb
+                });
+                Material::shader(sh)
+            }
+            Shading::Toon => {
+                self.r3d.light = Vec3::new(0.45, 0.8, 0.55).normalize();
+                let sh: Shader = Arc::new(|f: Frag| {
+                    let q = if f.ndl > 0.72 { 1.0 } else if f.ndl > 0.35 { 0.68 } else { 0.34 };
+                    let rr = ((((f.base >> 16) & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
+                    let gg = ((((f.base >> 8) & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
+                    let bb = (((f.base & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
+                    0xFF00_0000 | (rr << 16) | (gg << 8) | bb
+                });
+                Material::shader(sh)
+            }
+            Shading::Unlit => Material { unlit: true, ..Material::default() },
+        };
+
+        self.r3d.draw_mesh_with(fb, &self.cam, &self.cube, &model, &mat);
+
+        // Top-left info card
+        fb.fill_rect_blend(12, 12, 260, 56, rgba(8, 10, 20, 175));
         fb.draw_text(24, 20, 2, "tinycube", rgb(255, 255, 255));
-        fb.draw_text(24, 38, 1, "esc to quit", rgb(170, 180, 210));
+        let sub = format!("shading: {}   {}", self.shading.name(), self.backend);
+        fb.draw_text(24, 42, 1, &sub, rgb(175, 190, 220));
+
+        // Top-right fps
         let fps = format!("fps {}", self.fps.round() as i32);
         let tw = Framebuffer::text_width(&fps, 2);
         fb.draw_text(W as i32 - tw - 16, 20, 2, &fps, rgb(150, 230, 170));
+
+        // Face color customizer panel (left side)
+        fb.fill_rect_blend(12, 82, 208, 134, rgba(8, 10, 20, 170));
+        fb.draw_text(22, 92, 1, "faces  (up/down  l/r)", rgb(165, 175, 205));
+        for i in 0..6 {
+            let y = 110 + i as i32 * 17;
+            let sel = i == self.face_sel;
+            let (col, cname) = PALETTE[self.face_pal[i]];
+            if sel {
+                fb.fill_rect_blend(18, y - 2, 196, 14, rgba(255, 255, 255, 34));
+            }
+            fb.fill_rect(22, y, 10, 10, col);
+            let line = format!("{}  {}", FACE_NAMES[i], cname);
+            fb.draw_text(38, y + 1, 1, &line, if sel { rgb(255, 255, 255) } else { rgb(175, 182, 205) });
+        }
+
+        // Bottom controls hint (lowercase)
         fb.draw_text(
             16,
             H as i32 - 22,
             1,
-            "software raster  z-buffer  flat shading",
-            rgb(140, 150, 180),
+            "1-5 / tab shading  up/down face  left/right color  r reset  f11 full  esc quit",
+            rgb(155, 165, 195),
         );
     }
 }

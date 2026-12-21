@@ -66,11 +66,16 @@ impl Window {
     pub fn set_mode(&mut self, _mode: WindowMode) {}
     pub fn set_always_on_top(&mut self, _on: bool) {}
     pub fn set_maximized(&mut self) {}
+    pub fn set_vsync(&mut self, _vsync: bool) {}
+    pub fn set_esc_quits(&mut self, _esc_quits: bool) {}
     pub fn mode(&self) -> WindowMode {
         WindowMode::Windowed
     }
     pub fn is_gpu_present(&self) -> bool {
         false
+    }
+    pub fn backend_name(&self) -> &'static str {
+        "wasm"
     }
 
     pub fn present(&mut self, fb: &Framebuffer) {

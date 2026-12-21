@@ -173,3 +173,25 @@ fn sprite_from_rgba_and_ppm() {
     assert_eq!(p.px[1], rgb(0, 0, 255));
     assert_eq!(p.flip_x().px[0], rgb(0, 0, 255));
 }
+
+#[test]
+fn lowercase_glyphs_distinct_from_uppercase() {
+    let font = Font::builtin();
+    for offset in 0..26u8 {
+        let upper = (b'A' + offset) as char;
+        let lower = (b'a' + offset) as char;
+        assert_ne!(
+            tinytri::font::glyph_rows(upper),
+            tinytri::font::glyph_rows(lower),
+            "{upper} and {lower} should have distinct glyphs"
+        );
+        assert_ne!(font.glyph(upper), font.glyph(lower));
+    }
+    let mut up = Framebuffer::new(80, 16);
+    let mut lo = Framebuffer::new(80, 16);
+    up.clear(0);
+    lo.clear(0);
+    up.draw_text(2, 2, 1, "FREETRI", rgb(255, 255, 255));
+    lo.draw_text(2, 2, 1, "freetri", rgb(255, 255, 255));
+    assert_ne!(up.px, lo.px);
+}

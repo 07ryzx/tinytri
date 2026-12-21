@@ -9,8 +9,9 @@ pub enum WindowMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PresentMode {
     Auto,
-    Gdi,
+    Vulkan,
     OpenGl,
+    Gdi,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

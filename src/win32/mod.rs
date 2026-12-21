@@ -1,11 +1,12 @@
 
 mod ffi;
 mod present;
+mod vulkan;
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crate::fb::Framebuffer;
-use crate::window::{MouseButton, PresentMode, WindowMode, WindowOptions};
+use crate::window::{MouseButton, WindowMode, WindowOptions};
 use ffi::*;
 use present::{letterbox, Presenter};
 
@@ -112,6 +113,8 @@ pub struct Window {
     prev_buttons: [bool; 3],
     pressed_buttons: [bool; 3],
     wheel: f32,
+    esc_quits: bool,
+    maximized: bool,
 }
 
 impl Window {
@@ -172,14 +175,13 @@ impl Window {
             UpdateWindow(hwnd);
 
             let wnd_dc = GetDC(hwnd);
-            let prefer_gl = opts.present != PresentMode::Gdi;
-            let presenter = match Presenter::create(wnd_dc, width, height, prefer_gl) {
+            let presenter = match Presenter::create(hinst, hwnd, wnd_dc, width, height, opts.present) {
                 Some(p) => p,
                 None => {
                     DestroyWindow(hwnd);
                     ReleaseDC(hwnd, wnd_dc);
                     timeEndPeriod(1);
-                    panic!("no usable presenter (GDI and OpenGL both failed)");
+                    panic!("no usable presenter (Vulkan, OpenGL, and GDI all failed)");
                 }
             };
 
@@ -207,6 +209,8 @@ impl Window {
                 prev_buttons: [false; 3],
                 pressed_buttons: [false; 3],
                 wheel: 0.0,
+                esc_quits: true,
+                maximized: opts.maximized,
             };
             if opts.maximized {
                 ShowWindow(hwnd, 3);
@@ -326,11 +330,20 @@ impl Window {
 
     pub fn set_maximized(&mut self) {
         if self.mode == WindowMode::Windowed {
+            self.maximized = !self.maximized;
             unsafe {
-                ShowWindow(self.hwnd, 3);
+                ShowWindow(self.hwnd, if self.maximized { 3 } else { 9 });
             }
             self.refresh_client();
         }
+    }
+
+    pub fn set_vsync(&mut self, vsync: bool) {
+        self.presenter.set_vsync(vsync);
+    }
+
+    pub fn set_esc_quits(&mut self, esc_quits: bool) {
+        self.esc_quits = esc_quits;
     }
 
     pub fn mode(&self) -> WindowMode {
@@ -339,6 +352,10 @@ impl Window {
 
     pub fn is_gpu_present(&self) -> bool {
         self.presenter.is_gl()
+    }
+
+    pub fn backend_name(&self) -> &'static str {
+        self.presenter.backend_name()
     }
 
     pub fn pump(&mut self) -> bool {
@@ -364,7 +381,7 @@ impl Window {
             self.prev_buttons[i] = down;
         }
         self.wheel = WHEEL.swap(0, Ordering::Relaxed) as f32 / 120.0;
-        if self.pressed_keys[VK_ESCAPE] {
+        if self.esc_quits && self.pressed_keys[VK_ESCAPE] {
             return false;
         }
         true

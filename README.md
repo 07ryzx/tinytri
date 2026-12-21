@@ -123,14 +123,26 @@ web/                       tinytri.js, tinytri_web.wasm, build.ps1
 
 `cargo test --release` runs 13 tests: 9 headless renderer tests in `tests/engine.rs` and 4 freetri physics tests. Native builds compile clean under the release profile (opt-level 3, LTO, single codegen unit, panic abort, strip).
 
+## Comparison: tinytri vs OpenGL vs DirectX vs Vulkan
+
+| Feature | tinytri | OpenGL | DirectX (11 / 12) | Vulkan |
+| --- | --- | --- | --- | --- |
+| **Rasterization** | CPU software framebuffer | GPU hardware | GPU hardware | GPU hardware |
+| **Presentation** | Raw Vulkan blit (OpenGL / GDI fallback) | `SwapBuffers` | `DXGI Present` | `vkQueuePresentKHR` |
+| **External dependencies** | None (zero crates, no SDK) | Driver + loader | Windows SDK / COM | Vulkan SDK / loader |
+| **Binary size** | Very small (~100–250 KB) | Small | Medium–large | Small–medium |
+| **Setup complexity** | Minimal | Low | Medium (DX11) / High (DX12) | High |
+| **CPU driver overhead** | Minimal (1 upload + blit) | Moderate | Low (DX11) / Very low (DX12) | Very low |
+| **Heavy 3D throughput** | CPU-bound (slower) | High (GPU) | Very high (GPU) | Very high (GPU) |
+| **Platforms (current)** | Windows + WebAssembly | Windows / Linux / macOS | Windows / Xbox | Windows / Linux / Android (MoltenVK on Apple) |
+| **Best suited for** | Tiny 2D/3D demos, learning, zero-dep apps | Cross-platform desktop 3D | Windows / Xbox games | Maximum-control cross-platform GPU engines |
+
 ## Limits
 
-- Presenters are GDI and OpenGL 1.1; no Vulkan or Direct3D backend, and 3D rasterization is CPU-side.
-- Bitmap fonts only; PPM images only.
-- `freetri` has a fixed level, no moving platforms, no enemies, no objectives.
-- `tinycube` is a visual demo with no interaction beyond quitting.
+- Presentation uses raw Vulkan (with OpenGL 1.1 and GDI fallbacks), while 3D triangle rasterization is currently CPU-side.
+- Platforms currently supported: Windows (`win32`) and WebAssembly (`wasm32`). Linux, macOS, Android, and iOS backends are not yet implemented.
+- Bitmap fonts only (5×7 built-in with full distinct lowercase and uppercase glyphs); PPM images only.
 - All demos and the web build render at 1280x720.
-- Interactive browser input is checked with Node stub imports and headless native runs; live browser play remains a manual step.
 
 ## License
 
