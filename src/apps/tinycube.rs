@@ -151,11 +151,11 @@ impl App {
             win.set_maximized();
         }
 
-        self.render();
+        self.render(win);
         true
     }
 
-    fn render(&mut self) {
+    fn render(&mut self, win: &mut Window) {
         let fb = &mut self.fb;
         for (y, c) in self.sky.iter().enumerate() {
             let row = y * fb.w;
@@ -164,57 +164,64 @@ impl App {
 
         self.r3d.begin();
         let model = Mat4::rotation_y(self.angle).mul(&Mat4::rotation_x(self.angle * 0.55));
-        let mat = match self.shading {
-            Shading::Flat => {
-                self.r3d.light = Vec3::new(0.45, 0.8, 0.55).normalize();
-                self.r3d.ambient = 0.26;
-                self.r3d.diffuse = 0.86;
-                Material::default()
-            }
-            Shading::Dynamic => {
-                self.r3d.light = Vec3::new(self.light_t.cos() * 0.9, 0.65, self.light_t.sin() * 0.9).normalize();
-                self.r3d.ambient = 0.20;
-                self.r3d.diffuse = 0.95;
-                Material::default()
-            }
-            Shading::Realistic => {
-                self.r3d.light = Vec3::new(self.light_t.cos() * 0.7, 0.85, 0.65).normalize();
-                self.r3d.ambient = 0.16;
-                self.r3d.diffuse = 0.88;
-                let sh: Shader = Arc::new(|f: Frag| {
-                    let r = ((f.base >> 16) & 0xFF) as f32;
-                    let g = ((f.base >> 8) & 0xFF) as f32;
-                    let b = (f.base & 0xFF) as f32;
-                    // Soft ambient + diffuse + specular + subtle Fresnel-like vignette
-                    let diff = 0.18 + 0.74 * f.ndl;
-                    let spec = f.ndl.powf(18.0) * 140.0;
-                    let rr = (r * diff + spec).clamp(0.0, 255.0) as u32;
-                    let gg = (g * diff + spec).clamp(0.0, 255.0) as u32;
-                    let bb = (b * diff + spec * 1.05).clamp(0.0, 255.0) as u32;
-                    0xFF00_0000 | (rr << 16) | (gg << 8) | bb
-                });
-                Material::shader(sh)
-            }
-            Shading::Toon => {
-                self.r3d.light = Vec3::new(0.45, 0.8, 0.55).normalize();
-                let sh: Shader = Arc::new(|f: Frag| {
-                    let q = if f.ndl > 0.72 { 1.0 } else if f.ndl > 0.35 { 0.68 } else { 0.34 };
-                    let rr = ((((f.base >> 16) & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
-                    let gg = ((((f.base >> 8) & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
-                    let bb = (((f.base & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
-                    0xFF00_0000 | (rr << 16) | (gg << 8) | bb
-                });
-                Material::shader(sh)
-            }
-            Shading::Unlit => Material { unlit: true, ..Material::default() },
+        let (light, ambient, diffuse, unlit, toon) = match self.shading {
+            Shading::Flat => (Vec3::new(0.45, 0.8, 0.55).normalize(), 0.26, 0.86, false, false),
+            Shading::Dynamic => (Vec3::new(self.light_t.cos() * 0.9, 0.65, self.light_t.sin() * 0.9).normalize(), 0.20, 0.95, false, false),
+            Shading::Realistic => (Vec3::new(self.light_t.cos() * 0.7, 0.85, 0.65).normalize(), 0.16, 0.88, false, false),
+            Shading::Toon => (Vec3::new(0.45, 0.8, 0.55).normalize(), 0.26, 0.86, false, true),
+            Shading::Unlit => (Vec3::new(0.45, 0.8, 0.55).normalize(), 1.0, 0.0, true, false),
         };
-
-        self.r3d.draw_mesh_with(fb, &self.cam, &self.cube, &model, &mat);
+        let used_gpu = if self.shading != Shading::Realistic && win.has_gpu_3d() {
+            win.submit_gpu_mesh(&self.cam, &self.cube, &model, light, ambient, diffuse, unlit, toon, W as f32 / H as f32)
+        } else {
+            false
+        };
+        if !used_gpu {
+            let mat = match self.shading {
+                Shading::Flat | Shading::Dynamic => {
+                    self.r3d.light = light;
+                    self.r3d.ambient = ambient;
+                    self.r3d.diffuse = diffuse;
+                    Material::default()
+                }
+                Shading::Realistic => {
+                    self.r3d.light = light;
+                    self.r3d.ambient = ambient;
+                    self.r3d.diffuse = diffuse;
+                    let sh: Shader = Arc::new(|f: Frag| {
+                        let r = ((f.base >> 16) & 0xFF) as f32;
+                        let g = ((f.base >> 8) & 0xFF) as f32;
+                        let b = (f.base & 0xFF) as f32;
+                        let diff = 0.18 + 0.74 * f.ndl;
+                        let spec = f.ndl.powf(18.0) * 140.0;
+                        let rr = (r * diff + spec).clamp(0.0, 255.0) as u32;
+                        let gg = (g * diff + spec).clamp(0.0, 255.0) as u32;
+                        let bb = (b * diff + spec * 1.05).clamp(0.0, 255.0) as u32;
+                        0xFF00_0000 | (rr << 16) | (gg << 8) | bb
+                    });
+                    Material::shader(sh)
+                }
+                Shading::Toon => {
+                    self.r3d.light = light;
+                    let sh: Shader = Arc::new(|f: Frag| {
+                        let q = if f.ndl > 0.72 { 1.0 } else if f.ndl > 0.35 { 0.68 } else { 0.34 };
+                        let rr = ((((f.base >> 16) & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
+                        let gg = ((((f.base >> 8) & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
+                        let bb = (((f.base & 0xFF) as f32) * q).clamp(0.0, 255.0) as u32;
+                        0xFF00_0000 | (rr << 16) | (gg << 8) | bb
+                    });
+                    Material::shader(sh)
+                }
+                Shading::Unlit => Material { unlit: true, ..Material::default() },
+            };
+            self.r3d.draw_mesh_with(fb, &self.cam, &self.cube, &model, &mat);
+        }
 
         // Top-left info card
-        fb.fill_rect_blend(12, 12, 260, 56, rgba(8, 10, 20, 175));
+        fb.fill_rect_blend(12, 12, 290, 56, rgba(8, 10, 20, 175));
         fb.draw_text(24, 20, 2, "tinycube", rgb(255, 255, 255));
-        let sub = format!("shading: {}   {}", self.shading.name(), self.backend);
+        let mode_lbl = if used_gpu { "vulkan gpu3d" } else { self.backend };
+        let sub = format!("shading: {}   {}", self.shading.name(), mode_lbl);
         fb.draw_text(24, 42, 1, &sub, rgb(175, 190, 220));
 
         // Top-right fps

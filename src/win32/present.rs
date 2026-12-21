@@ -145,6 +145,19 @@ impl Presenter {
         matches!(self, Presenter::Gl { .. } | Presenter::Vulkan(_))
     }
 
+    pub fn has_gpu_3d(&self) -> bool {
+        match self {
+            Presenter::Vulkan(vk) => vk.has_gpu_3d(),
+            _ => false,
+        }
+    }
+
+    pub fn queue_3d_triangles(&mut self, verts: &[super::vulkan3d::GpuVertex]) {
+        if let Presenter::Vulkan(vk) = self {
+            vk.queue_3d_triangles(verts);
+        }
+    }
+
     pub fn backend_name(&self) -> &'static str {
         match self {
             Presenter::Vulkan(_) => "vulkan",

@@ -4,6 +4,16 @@ use std::ffi::c_void;
 use std::ptr;
 
 use super::ffi::{HINSTANCE, HWND};
+use super::vulkan3d::{
+    self, FnCmdBeginRenderPass, FnCmdBindPipeline, FnCmdBindVertexBuffers, FnCmdDraw,
+    FnCmdEndRenderPass, FnCmdSetScissor, FnCmdSetViewport, FnCreateFramebuffer,
+    FnCreateGraphicsPipelines, FnCreateImageView, FnCreatePipelineLayout, FnCreateRenderPass,
+    FnCreateShaderModule, FnDestroyFramebuffer, FnDestroyImageView, FnDestroyPipeline,
+    FnDestroyPipelineLayout, FnDestroyRenderPass, FnDestroyShaderModule, GpuVertex,
+    VkClearDepthStencilValue, VkClearValue, VkComponentMapping, VkFramebufferCreateInfo,
+    VkImageSubresourceRange as V3dRange, VkImageViewCreateInfo, VkRect2D, VkRenderPassBeginInfo,
+    VkViewport,
+};
 use crate::fb::Framebuffer;
 
 #[link(name = "kernel32")]
@@ -545,6 +555,41 @@ pub struct VulkanPresenter {
     fn_reset_fences: FnResetFences,
     fn_submit: FnQueueSubmit,
     mem_props: VkPhysicalDeviceMemoryProperties,
+
+    // Hardware 3D triangle rasterization pipeline (SPIR-V shaders + depth buffer)
+    gpu3d_enabled: bool,
+    swap_views: Vec<u64>,
+    depth_img: VkImage,
+    depth_mem: VkDeviceMemory,
+    depth_view: u64,
+    render_pass: u64,
+    pipe_layout: u64,
+    pipeline: u64,
+    framebuffers: Vec<u64>,
+    vbuf: VkBuffer,
+    vbuf_mem: VkDeviceMemory,
+    vbuf_ptr: *mut GpuVertex,
+    vbuf_cap: usize,
+    pending_verts: Vec<GpuVertex>,
+    fn_create_sm: Option<FnCreateShaderModule>,
+    fn_destroy_sm: Option<FnDestroyShaderModule>,
+    fn_create_iv: Option<FnCreateImageView>,
+    fn_destroy_iv: Option<FnDestroyImageView>,
+    fn_create_rp: Option<FnCreateRenderPass>,
+    fn_destroy_rp: Option<FnDestroyRenderPass>,
+    fn_create_fb: Option<FnCreateFramebuffer>,
+    fn_destroy_fb: Option<FnDestroyFramebuffer>,
+    fn_create_pl: Option<FnCreatePipelineLayout>,
+    fn_destroy_pl: Option<FnDestroyPipelineLayout>,
+    fn_create_gp: Option<FnCreateGraphicsPipelines>,
+    fn_destroy_gp: Option<FnDestroyPipeline>,
+    fn_begin_rp: Option<FnCmdBeginRenderPass>,
+    fn_end_rp: Option<FnCmdEndRenderPass>,
+    fn_bind_pipe: Option<FnCmdBindPipeline>,
+    fn_bind_vbuf: Option<FnCmdBindVertexBuffers>,
+    fn_set_vp: Option<FnCmdSetViewport>,
+    fn_set_sc: Option<FnCmdSetScissor>,
+    fn_draw: Option<FnCmdDraw>,
 }
 
 fn find_mem_type(props: &VkPhysicalDeviceMemoryProperties, bits: u32, wanted: VkFlags) -> Option<u32> {
@@ -666,6 +711,26 @@ impl VulkanPresenter {
             let fn_wait_fences = inst_fn!(b"vkWaitForFences\0", FnWaitForFences);
             let fn_reset_fences = inst_fn!(b"vkResetFences\0", FnResetFences);
             let fn_submit = inst_fn!(b"vkQueueSubmit\0", FnQueueSubmit);
+
+            let fn_create_sm = load_fn::<FnCreateShaderModule>(get_iproc, instance, b"vkCreateShaderModule\0");
+            let fn_destroy_sm = load_fn::<FnDestroyShaderModule>(get_iproc, instance, b"vkDestroyShaderModule\0");
+            let fn_create_iv = load_fn::<FnCreateImageView>(get_iproc, instance, b"vkCreateImageView\0");
+            let fn_destroy_iv = load_fn::<FnDestroyImageView>(get_iproc, instance, b"vkDestroyImageView\0");
+            let fn_create_rp = load_fn::<FnCreateRenderPass>(get_iproc, instance, b"vkCreateRenderPass\0");
+            let fn_destroy_rp = load_fn::<FnDestroyRenderPass>(get_iproc, instance, b"vkDestroyRenderPass\0");
+            let fn_create_fb = load_fn::<FnCreateFramebuffer>(get_iproc, instance, b"vkCreateFramebuffer\0");
+            let fn_destroy_fb = load_fn::<FnDestroyFramebuffer>(get_iproc, instance, b"vkDestroyFramebuffer\0");
+            let fn_create_pl = load_fn::<FnCreatePipelineLayout>(get_iproc, instance, b"vkCreatePipelineLayout\0");
+            let fn_destroy_pl = load_fn::<FnDestroyPipelineLayout>(get_iproc, instance, b"vkDestroyPipelineLayout\0");
+            let fn_create_gp = load_fn::<FnCreateGraphicsPipelines>(get_iproc, instance, b"vkCreateGraphicsPipelines\0");
+            let fn_destroy_gp = load_fn::<FnDestroyPipeline>(get_iproc, instance, b"vkDestroyPipeline\0");
+            let fn_begin_rp = load_fn::<FnCmdBeginRenderPass>(get_iproc, instance, b"vkCmdBeginRenderPass\0");
+            let fn_end_rp = load_fn::<FnCmdEndRenderPass>(get_iproc, instance, b"vkCmdEndRenderPass\0");
+            let fn_bind_pipe = load_fn::<FnCmdBindPipeline>(get_iproc, instance, b"vkCmdBindPipeline\0");
+            let fn_bind_vbuf = load_fn::<FnCmdBindVertexBuffers>(get_iproc, instance, b"vkCmdBindVertexBuffers\0");
+            let fn_set_vp = load_fn::<FnCmdSetViewport>(get_iproc, instance, b"vkCmdSetViewport\0");
+            let fn_set_sc = load_fn::<FnCmdSetScissor>(get_iproc, instance, b"vkCmdSetScissor\0");
+            let fn_draw = load_fn::<FnCmdDraw>(get_iproc, instance, b"vkCmdDraw\0");
 
             let sci = VkWin32SurfaceCreateInfoKHR {
                 sType: VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR,
@@ -893,6 +958,39 @@ impl VulkanPresenter {
                 fn_reset_fences,
                 fn_submit,
                 mem_props,
+                gpu3d_enabled: false,
+                swap_views: Vec::new(),
+                depth_img: 0,
+                depth_mem: 0,
+                depth_view: 0,
+                render_pass: 0,
+                pipe_layout: 0,
+                pipeline: 0,
+                framebuffers: Vec::new(),
+                vbuf: 0,
+                vbuf_mem: 0,
+                vbuf_ptr: ptr::null_mut(),
+                vbuf_cap: 0,
+                pending_verts: Vec::new(),
+                fn_create_sm,
+                fn_destroy_sm,
+                fn_create_iv,
+                fn_destroy_iv,
+                fn_create_rp,
+                fn_destroy_rp,
+                fn_create_fb,
+                fn_destroy_fb,
+                fn_create_pl,
+                fn_destroy_pl,
+                fn_create_gp,
+                fn_destroy_gp,
+                fn_begin_rp,
+                fn_end_rp,
+                fn_bind_pipe,
+                fn_bind_vbuf,
+                fn_set_vp,
+                fn_set_sc,
+                fn_draw,
             };
 
             if !vp.recreate_swapchain(width.max(1) as u32, height.max(1) as u32) {
@@ -910,6 +1008,223 @@ impl VulkanPresenter {
             self.vsync = vsync;
             self.dirty_swapchain = true;
         }
+    }
+
+    pub fn queue_3d_triangles(&mut self, verts: &[GpuVertex]) {
+        if self.gpu3d_enabled && !verts.is_empty() {
+            self.pending_verts.extend_from_slice(verts);
+        }
+    }
+
+    pub fn has_gpu_3d(&self) -> bool {
+        self.gpu3d_enabled
+    }
+
+    unsafe fn destroy_3d_targets(&mut self) {
+        if let Some(f) = self.fn_destroy_fb {
+            for fb in self.framebuffers.drain(..) {
+                if fb != 0 { f(self.device, fb, ptr::null()); }
+            }
+        }
+        if let Some(f) = self.fn_destroy_iv {
+            for iv in self.swap_views.drain(..) {
+                if iv != 0 { f(self.device, iv, ptr::null()); }
+            }
+            if self.depth_view != 0 {
+                f(self.device, self.depth_view, ptr::null());
+                self.depth_view = 0;
+            }
+        }
+        if self.depth_img != 0 {
+            (self.fn_destroy_img)(self.device, self.depth_img, ptr::null());
+            self.depth_img = 0;
+        }
+        if self.depth_mem != 0 {
+            (self.fn_free_mem)(self.device, self.depth_mem, ptr::null());
+            self.depth_mem = 0;
+        }
+        if let Some(f) = self.fn_destroy_gp {
+            if self.pipeline != 0 {
+                f(self.device, self.pipeline, ptr::null());
+                self.pipeline = 0;
+            }
+        }
+        if let Some(f) = self.fn_destroy_pl {
+            if self.pipe_layout != 0 {
+                f(self.device, self.pipe_layout, ptr::null());
+                self.pipe_layout = 0;
+            }
+        }
+        if let Some(f) = self.fn_destroy_rp {
+            if self.render_pass != 0 {
+                f(self.device, self.render_pass, ptr::null());
+                self.render_pass = 0;
+            }
+        }
+        self.gpu3d_enabled = false;
+    }
+
+    unsafe fn destroy_vbuf(&mut self) {
+        if !self.vbuf_ptr.is_null() && self.vbuf_mem != 0 {
+            (self.fn_unmap_mem)(self.device, self.vbuf_mem);
+            self.vbuf_ptr = ptr::null_mut();
+        }
+        if self.vbuf != 0 {
+            (self.fn_destroy_buf)(self.device, self.vbuf, ptr::null());
+            self.vbuf = 0;
+        }
+        if self.vbuf_mem != 0 {
+            (self.fn_free_mem)(self.device, self.vbuf_mem, ptr::null());
+            self.vbuf_mem = 0;
+        }
+        self.vbuf_cap = 0;
+    }
+
+    unsafe fn ensure_vbuf(&mut self, needed: usize) -> bool {
+        if needed <= self.vbuf_cap && self.vbuf != 0 && !self.vbuf_ptr.is_null() {
+            return true;
+        }
+        self.destroy_vbuf();
+        let cap = needed.max(1024).next_power_of_two();
+        let size = (cap * std::mem::size_of::<GpuVertex>()) as VkDeviceSize;
+        let bci = VkBufferCreateInfo {
+            sType: VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            pNext: ptr::null(),
+            flags: 0,
+            size,
+            usage: vulkan3d::VBUF_USAGE,
+            sharingMode: VK_SHARING_MODE_EXCLUSIVE,
+            queueFamilyIndexCount: 0,
+            pQueueFamilyIndices: ptr::null(),
+        };
+        if (self.fn_create_buf)(self.device, &bci, ptr::null(), &mut self.vbuf) != VK_SUCCESS {
+            return false;
+        }
+        let mut req = VkMemoryRequirements::default();
+        (self.fn_buf_mem_req)(self.device, self.vbuf, &mut req);
+        let Some(mt) = find_mem_type(
+            &self.mem_props,
+            req.memoryTypeBits,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        ) else {
+            self.destroy_vbuf();
+            return false;
+        };
+        let mai = VkMemoryAllocateInfo {
+            sType: VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+            pNext: ptr::null(),
+            allocationSize: req.size,
+            memoryTypeIndex: mt,
+        };
+        if (self.fn_alloc_mem)(self.device, &mai, ptr::null(), &mut self.vbuf_mem) != VK_SUCCESS {
+            self.destroy_vbuf();
+            return false;
+        }
+        if (self.fn_bind_buf_mem)(self.device, self.vbuf, self.vbuf_mem, 0) != VK_SUCCESS {
+            self.destroy_vbuf();
+            return false;
+        }
+        let mut mapped: *mut c_void = ptr::null_mut();
+        if (self.fn_map_mem)(self.device, self.vbuf_mem, 0, size, 0, &mut mapped) != VK_SUCCESS {
+            self.destroy_vbuf();
+            return false;
+        }
+        self.vbuf_ptr = mapped as *mut GpuVertex;
+        self.vbuf_cap = cap;
+        true
+    }
+
+    unsafe fn build_3d_targets(&mut self, extent: VkExtent2D, format: i32) {
+        let (Some(c_sm), Some(d_sm), Some(c_iv), Some(c_rp), Some(c_fb), Some(c_pl), Some(c_gp)) = (
+            self.fn_create_sm, self.fn_destroy_sm, self.fn_create_iv,
+            self.fn_create_rp, self.fn_create_fb, self.fn_create_pl, self.fn_create_gp,
+        ) else { return; };
+
+        let Some((rp, pl, gp)) = vulkan3d::build_pipeline(self.device, format, c_sm, d_sm, c_rp, c_pl, c_gp) else {
+            return;
+        };
+        self.render_pass = rp;
+        self.pipe_layout = pl;
+        self.pipeline = gp;
+
+        // Depth image
+        let dci = VkImageCreateInfo {
+            sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+            pNext: ptr::null(),
+            flags: 0,
+            imageType: VK_IMAGE_TYPE_2D,
+            format: vulkan3d::DEPTH_FORMAT,
+            extent: VkExtent3D { width: extent.width, height: extent.height, depth: 1 },
+            mipLevels: 1,
+            arrayLayers: 1,
+            samples: VK_SAMPLE_COUNT_1_BIT,
+            tiling: VK_IMAGE_TILING_OPTIMAL,
+            usage: vulkan3d::DEPTH_USAGE,
+            sharingMode: VK_SHARING_MODE_EXCLUSIVE,
+            queueFamilyIndexCount: 0,
+            pQueueFamilyIndices: ptr::null(),
+            initialLayout: VK_IMAGE_LAYOUT_UNDEFINED,
+        };
+        if (self.fn_create_img)(self.device, &dci, ptr::null(), &mut self.depth_img) != VK_SUCCESS {
+            self.destroy_3d_targets();
+            return;
+        }
+        let mut req = VkMemoryRequirements::default();
+        (self.fn_img_mem_req)(self.device, self.depth_img, &mut req);
+        let Some(mt) = find_mem_type(&self.mem_props, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+            .or_else(|| find_mem_type(&self.mem_props, req.memoryTypeBits, 0))
+        else {
+            self.destroy_3d_targets();
+            return;
+        };
+        let mai = VkMemoryAllocateInfo {
+            sType: VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+            pNext: ptr::null(),
+            allocationSize: req.size,
+            memoryTypeIndex: mt,
+        };
+        if (self.fn_alloc_mem)(self.device, &mai, ptr::null(), &mut self.depth_mem) != VK_SUCCESS
+            || (self.fn_bind_img_mem)(self.device, self.depth_img, self.depth_mem, 0) != VK_SUCCESS
+        {
+            self.destroy_3d_targets();
+            return;
+        }
+        let dv_ci = VkImageViewCreateInfo {
+            sType: 15, pNext: ptr::null(), flags: 0, image: self.depth_img, viewType: 1,
+            format: vulkan3d::DEPTH_FORMAT,
+            components: VkComponentMapping { r: 0, g: 0, b: 0, a: 0 },
+            subresourceRange: V3dRange { aspectMask: vulkan3d::ASPECT_DEPTH, baseMipLevel: 0, levelCount: 1, baseArrayLayer: 0, layerCount: 1 },
+        };
+        if c_iv(self.device, &dv_ci, ptr::null(), &mut self.depth_view) != VK_SUCCESS {
+            self.destroy_3d_targets();
+            return;
+        }
+        for &img in &self.swap_images {
+            let iv_ci = VkImageViewCreateInfo {
+                sType: 15, pNext: ptr::null(), flags: 0, image: img, viewType: 1, format,
+                components: VkComponentMapping { r: 0, g: 0, b: 0, a: 0 },
+                subresourceRange: V3dRange { aspectMask: vulkan3d::ASPECT_COLOR, baseMipLevel: 0, levelCount: 1, baseArrayLayer: 0, layerCount: 1 },
+            };
+            let mut iv: u64 = 0;
+            if c_iv(self.device, &iv_ci, ptr::null(), &mut iv) != VK_SUCCESS {
+                self.destroy_3d_targets();
+                return;
+            }
+            self.swap_views.push(iv);
+            let atts = [iv, self.depth_view];
+            let fb_ci = VkFramebufferCreateInfo {
+                sType: 37, pNext: ptr::null(), flags: 0, renderPass: self.render_pass,
+                attachmentCount: 2, pAttachments: atts.as_ptr(),
+                width: extent.width, height: extent.height, layers: 1,
+            };
+            let mut fb: u64 = 0;
+            if c_fb(self.device, &fb_ci, ptr::null(), &mut fb) != VK_SUCCESS {
+                self.destroy_3d_targets();
+                return;
+            }
+            self.framebuffers.push(fb);
+        }
+        self.gpu3d_enabled = true;
     }
 
     unsafe fn destroy_render_sems(&mut self) {
@@ -977,6 +1292,13 @@ impl VulkanPresenter {
         }
 
         let old = self.swapchain;
+        let can_color_att = (caps.supportedUsageFlags & vulkan3d::COLOR_ATTACHMENT_USAGE) != 0;
+        let usage = if can_color_att {
+            VK_IMAGE_USAGE_TRANSFER_DST_BIT | vulkan3d::COLOR_ATTACHMENT_USAGE
+        } else {
+            VK_IMAGE_USAGE_TRANSFER_DST_BIT
+        };
+        self.destroy_3d_targets();
         let sci = VkSwapchainCreateInfoKHR {
             sType: VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
             pNext: ptr::null(),
@@ -987,7 +1309,7 @@ impl VulkanPresenter {
             imageColorSpace: chosen_fmt.colorSpace,
             imageExtent: extent,
             imageArrayLayers: 1,
-            imageUsage: VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+            imageUsage: usage,
             imageSharingMode: VK_SHARING_MODE_EXCLUSIVE,
             queueFamilyIndexCount: 0,
             pQueueFamilyIndices: ptr::null(),
@@ -1026,6 +1348,9 @@ impl VulkanPresenter {
                 return false;
             }
             self.render_done_sems.push(s);
+        }
+        if can_color_att {
+            self.build_3d_targets(extent, chosen_fmt.format);
         }
         true
     }
@@ -1378,30 +1703,79 @@ impl VulkanPresenter {
                 }
             }
 
-            let to_present = VkImageMemoryBarrier {
-                sType: VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                pNext: ptr::null(),
-                srcAccessMask: VK_ACCESS_TRANSFER_WRITE_BIT,
-                dstAccessMask: 0,
-                oldLayout: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                newLayout: VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-                srcQueueFamilyIndex: VK_QUEUE_FAMILY_IGNORED,
-                dstQueueFamilyIndex: VK_QUEUE_FAMILY_IGNORED,
-                image: swap_img,
-                subresourceRange: subrange,
+            let drew_3d = if self.gpu3d_enabled && !self.pending_verts.is_empty() && dw > 0 && dh > 0 {
+                let count = self.pending_verts.len();
+                if self.ensure_vbuf(count) {
+                    ptr::copy_nonoverlapping(self.pending_verts.as_ptr(), self.vbuf_ptr, count);
+                    if let (Some(brp), Some(erp), Some(bp), Some(bv), Some(svp), Some(ssc), Some(dr)) = (
+                        self.fn_begin_rp, self.fn_end_rp, self.fn_bind_pipe,
+                        self.fn_bind_vbuf, self.fn_set_vp, self.fn_set_sc, self.fn_draw,
+                    ) {
+                        let clears = [
+                            VkClearValue { color: [0.0, 0.0, 0.0, 1.0] },
+                            VkClearValue { depthStencil: VkClearDepthStencilValue { depth: 1.0, stencil: 0 } },
+                        ];
+                        let rpbi = VkRenderPassBeginInfo {
+                            sType: 43,
+                            pNext: ptr::null(),
+                            renderPass: self.render_pass,
+                            framebuffer: self.framebuffers[img_idx as usize],
+                            renderArea: VkRect2D { offset: [0, 0], extent: [sw as u32, sh as u32] },
+                            clearValueCount: 2,
+                            pClearValues: clears.as_ptr(),
+                        };
+                        brp(cmd, &rpbi, 0);
+                        bp(cmd, 0, self.pipeline);
+                        let off = 0u64;
+                        bv(cmd, 0, 1, &self.vbuf, &off);
+                        let x0 = dx.clamp(0, sw) as f32;
+                        let y0 = dy.clamp(0, sh) as f32;
+                        let vw = dw.clamp(1, sw) as f32;
+                        let vh = dh.clamp(1, sh) as f32;
+                        let vp = VkViewport { x: x0, y: y0, width: vw, height: vh, minDepth: 0.0, maxDepth: 1.0 };
+                        svp(cmd, 0, 1, &vp);
+                        let sc = VkRect2D { offset: [x0 as i32, y0 as i32], extent: [vw as u32, vh as u32] };
+                        ssc(cmd, 0, 1, &sc);
+                        dr(cmd, count as u32, 1, 0, 0);
+                        erp(cmd);
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            } else {
+                false
             };
-            (self.fn_barrier)(
-                cmd,
-                VK_PIPELINE_STAGE_TRANSFER_BIT,
-                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                0,
-                0,
-                ptr::null(),
-                0,
-                ptr::null(),
-                1,
-                &to_present,
-            );
+            self.pending_verts.clear();
+
+            if !drew_3d {
+                let to_present = VkImageMemoryBarrier {
+                    sType: VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    pNext: ptr::null(),
+                    srcAccessMask: VK_ACCESS_TRANSFER_WRITE_BIT,
+                    dstAccessMask: 0,
+                    oldLayout: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    newLayout: VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                    srcQueueFamilyIndex: VK_QUEUE_FAMILY_IGNORED,
+                    dstQueueFamilyIndex: VK_QUEUE_FAMILY_IGNORED,
+                    image: swap_img,
+                    subresourceRange: subrange,
+                };
+                (self.fn_barrier)(
+                    cmd,
+                    VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                    0,
+                    0,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    1,
+                    &to_present,
+                );
+            }
             (self.fn_end_cmd)(cmd);
 
             let wait_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
@@ -1441,6 +1815,8 @@ impl Drop for VulkanPresenter {
     fn drop(&mut self) {
         unsafe {
             (self.fn_device_wait_idle)(self.device);
+            self.destroy_vbuf();
+            self.destroy_3d_targets();
             self.destroy_staging();
             self.destroy_render_sems();
             if self.swapchain != 0 {

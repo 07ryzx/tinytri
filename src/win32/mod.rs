@@ -2,6 +2,7 @@
 mod ffi;
 mod present;
 mod vulkan;
+pub mod vulkan3d;
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
@@ -356,6 +357,64 @@ impl Window {
 
     pub fn backend_name(&self) -> &'static str {
         self.presenter.backend_name()
+    }
+
+    pub fn has_gpu_3d(&self) -> bool {
+        self.presenter.has_gpu_3d()
+    }
+
+    pub fn submit_gpu_mesh(
+        &mut self,
+        cam: &crate::mesh3d::Camera,
+        mesh: &crate::mesh3d::Mesh,
+        model: &crate::math::Mat4,
+        light: crate::math::Vec3,
+        ambient: f32,
+        diffuse: f32,
+        unlit: bool,
+        toon: bool,
+        aspect: f32,
+    ) -> bool {
+        if !self.presenter.has_gpu_3d() {
+            return false;
+        }
+        let vp = cam.proj(aspect).mul(&cam.view());
+        let mut verts = Vec::with_capacity(mesh.tris.len() * 3);
+        for tri in &mesh.tris {
+            let wa = model.transform_point(mesh.verts[tri.a as usize]);
+            let wb = model.transform_point(mesh.verts[tri.b as usize]);
+            let wc = model.transform_point(mesh.verts[tri.c as usize]);
+            let n_raw = (wb - wa).cross(wc - wa);
+            if n_raw.dot(cam.eye - wa) <= 0.0 {
+                continue;
+            }
+            let n = n_raw.normalize();
+            let ndl = n.dot(light).max(0.0);
+            let s = if unlit {
+                1.0
+            } else if toon {
+                if ndl > 0.72 { 1.0 } else if ndl > 0.35 { 0.68 } else { 0.34 }
+            } else {
+                (ambient + diffuse * ndl).min(1.0)
+            };
+            let base = vulkan3d::color_to_vec4(tri.color);
+            let col = [
+                (base[0] * s).min(1.0),
+                (base[1] * s).min(1.0),
+                (base[2] * s).min(1.0),
+                1.0,
+            ];
+            for wp in [wa, wb, wc] {
+                let c = vp.transform_point4(wp);
+                // Convert OpenGL-style clip Y/+1/-1 Z to Vulkan clip Y-down [0, 1] Z
+                verts.push(vulkan3d::GpuVertex {
+                    pos: [c.x, -c.y, (c.z + c.w) * 0.5, c.w],
+                    color: col,
+                });
+            }
+        }
+        self.presenter.queue_3d_triangles(&verts);
+        true
     }
 
     pub fn pump(&mut self) -> bool {

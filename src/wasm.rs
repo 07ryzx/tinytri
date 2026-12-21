@@ -77,6 +77,23 @@ impl Window {
     pub fn backend_name(&self) -> &'static str {
         "wasm"
     }
+    pub fn has_gpu_3d(&self) -> bool {
+        false
+    }
+    pub fn submit_gpu_mesh(
+        &mut self,
+        _cam: &crate::mesh3d::Camera,
+        _mesh: &crate::mesh3d::Mesh,
+        _model: &crate::math::Mat4,
+        _light: crate::math::Vec3,
+        _ambient: f32,
+        _diffuse: f32,
+        _unlit: bool,
+        _toon: bool,
+        _aspect: f32,
+    ) -> bool {
+        false
+    }
 
     pub fn present(&mut self, fb: &Framebuffer) {
         unsafe {
