@@ -1673,11 +1673,7 @@ impl VulkanPresenter {
                 let x1 = (dx + dw).clamp(0, sw);
                 let y1 = (dy + dh).clamp(0, sh);
                 if x1 > x0 && y1 > y0 {
-                    let filter = if dw == fb.w as i32 && dh == fb.h as i32 {
-                        VK_FILTER_NEAREST
-                    } else {
-                        VK_FILTER_LINEAR
-                    };
+                    let filter = VK_FILTER_NEAREST;
                     let blit = VkImageBlit {
                         srcSubresource: sublayers,
                         srcOffsets: [
