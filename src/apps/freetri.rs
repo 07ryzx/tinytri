@@ -1,4 +1,3 @@
-use crate::apps::freely::FreeLy;
 use crate::fb::{lerp_color, rgb, rgba, Framebuffer};
 use crate::window::{vk, MouseButton, PresentMode, WindowMode, WindowOptions};
 use crate::Window;
@@ -709,7 +708,6 @@ fn build_level(idx: usize) -> Level {
 enum Screen {
     MainMenu,
     Lore,
-    FreeLy,
     LevelSelect,
     Settings,
     Playing,
@@ -804,7 +802,6 @@ struct StageRecord {
 
 pub struct Game {
     pub fb: Framebuffer,
-    freely: FreeLy,
     screen: Screen,
     prev_screen: Screen,
     menu_idx: usize,
@@ -845,7 +842,6 @@ impl Game {
         let sky = build_sky(h.max(1), bg);
         Game {
             fb: Framebuffer::new(w, h),
-            freely: FreeLy::new(),
             screen: Screen::MainMenu,
             prev_screen: Screen::MainMenu,
             menu_idx: 0,
@@ -1380,7 +1376,7 @@ impl Game {
         match self.screen {
             Screen::MainMenu => {
                 self.time += dt_c;
-                let count = 5;
+                let count = 4;
                 if up { self.menu_idx = (self.menu_idx + count - 1) % count; }
                 if down { self.menu_idx = (self.menu_idx + 1) % count; }
                 let bx = (W as f32 - 280.0) * 0.5;
@@ -1407,14 +1403,6 @@ impl Game {
                 self.time += dt_c;
                 if esc || ok || click {
                     self.screen = Screen::MainMenu;
-                }
-            }
-            Screen::FreeLy => {
-                if esc {
-                    self.screen = Screen::MainMenu;
-                    self.menu_idx = 1;
-                } else {
-                    self.freely.update(win, dt_c, W as f32, H as f32);
                 }
             }
             Screen::LevelSelect => {
@@ -1471,7 +1459,7 @@ impl Game {
                 }
             }
             Screen::Paused => {
-                let count = 5;
+                let count = 4;
                 if esc {
                     self.screen = Screen::Playing;
                 } else {
@@ -1568,14 +1556,11 @@ impl Game {
         match self.menu_idx {
             0 => self.load_stage(self.stage),
             1 => {
-                self.screen = Screen::FreeLy;
-            }
-            2 => {
                 self.prev_screen = Screen::MainMenu;
                 self.screen = Screen::LevelSelect;
                 self.menu_idx = self.stage;
             }
-            3 => {
+            2 => {
                 self.prev_screen = Screen::MainMenu;
                 self.screen = Screen::Settings;
                 self.menu_idx = 0;
@@ -1836,11 +1821,6 @@ impl Game {
     }
 
     fn render(&mut self) {
-        if self.screen == Screen::FreeLy {
-            self.freely.render(&mut self.fb, self.settings.show_fps, self.fps, self.frame_ms, self.backend);
-            return;
-        }
-
         let shake_x = if self.shake > 0.0 && self.settings.screen_shake {
             (self.time * 90.0).sin() * self.shake * 30.0
         } else {
@@ -1871,7 +1851,6 @@ impl Game {
         }
 
         match self.screen {
-            Screen::FreeLy => {}
             Screen::MainMenu => {
                 fb.fill_rect_blend(0, 0, fw, fh, rgba(16, 16, 20, 120));
                 let title = "freetri";
@@ -1881,7 +1860,7 @@ impl Game {
                 let sw = Framebuffer::text_width(sub, 1);
                 fb.draw_text((fw - sw) / 2, 176, 1, sub, rgb(225, 224, 218));
 
-                let items = ["play story", "play free-ly", "levels", "settings", "quit"];
+                let items = ["play story", "levels", "settings", "quit"];
                 let bx = (fw - 280) / 2;
                 for (i, label) in items.iter().enumerate() {
                     let by = 262 + i as i32 * 52;

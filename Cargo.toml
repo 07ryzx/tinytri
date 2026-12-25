@@ -20,6 +20,10 @@ path = "src/bin/freetri.rs"
 name = "web"
 path = "src/bin/web.rs"
 
+[[bin]]
+name = "term"
+path = "src/bin/term.rs"
+
 [profile.release]
 opt-level = 3
 lto = true

@@ -5,6 +5,7 @@ pub mod font;
 pub mod math;
 pub mod mesh3d;
 pub mod raster;
+pub mod term;
 pub mod window;
 
 #[cfg(windows)]
