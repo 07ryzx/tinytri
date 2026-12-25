@@ -90,6 +90,7 @@ impl Window {
         _diffuse: f32,
         _unlit: bool,
         _toon: bool,
+        _realistic: bool,
         _aspect: f32,
     ) -> bool {
         false

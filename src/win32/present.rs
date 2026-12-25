@@ -130,14 +130,17 @@ impl Presenter {
             PresentMode::OpenGl => {
                 Presenter::new_gl(wnd_dc).or_else(|| Presenter::new_gdi(wnd_dc, width, height))
             }
-            PresentMode::Vulkan => VulkanPresenter::new(hinst, hwnd, width, height)
-                .map(Presenter::Vulkan)
-                .or_else(|| Presenter::new_gl(wnd_dc))
-                .or_else(|| Presenter::new_gdi(wnd_dc, width, height)),
-            PresentMode::Auto => VulkanPresenter::new(hinst, hwnd, width, height)
-                .map(Presenter::Vulkan)
-                .or_else(|| Presenter::new_gl(wnd_dc))
-                .or_else(|| Presenter::new_gdi(wnd_dc, width, height)),
+            PresentMode::Vulkan => Some(
+                VulkanPresenter::new(hinst, hwnd, width, height)
+                    .map(Presenter::Vulkan)
+                    .expect("tinytri: Vulkan GPU rasterizer is required (no CPU fallback)"),
+            ),
+            PresentMode::Auto => Some(
+                VulkanPresenter::new(hinst, hwnd, width, height)
+                    .map(Presenter::Vulkan)
+                    .or_else(|| Presenter::new_gl(wnd_dc))
+                    .expect("tinytri: GPU presenter (Vulkan or OpenGL) is required"),
+            ),
         }
     }
 

@@ -171,8 +171,9 @@ impl App {
             Shading::Toon => (Vec3::new(0.45, 0.8, 0.55).normalize(), 0.26, 0.86, false, true),
             Shading::Unlit => (Vec3::new(0.45, 0.8, 0.55).normalize(), 1.0, 0.0, true, false),
         };
-        let used_gpu = if self.shading != Shading::Realistic && win.has_gpu_3d() {
-            win.submit_gpu_mesh(&self.cam, &self.cube, &model, light, ambient, diffuse, unlit, toon, W as f32 / H as f32)
+        let realistic = self.shading == Shading::Realistic;
+        let used_gpu = if win.has_gpu_3d() {
+            win.submit_gpu_mesh(&self.cam, &self.cube, &model, light, ambient, diffuse, unlit, toon, realistic, W as f32 / H as f32)
         } else {
             false
         };
@@ -263,7 +264,7 @@ pub fn window_options() -> WindowOptions {
         resizable: true,
         maximized: false,
         always_on_top: false,
-        present: PresentMode::Auto,
+        present: PresentMode::Vulkan,
     }
 }
 

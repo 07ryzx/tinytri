@@ -373,6 +373,7 @@ impl Window {
         diffuse: f32,
         unlit: bool,
         toon: bool,
+        realistic: bool,
         aspect: f32,
     ) -> bool {
         if !self.presenter.has_gpu_3d() {
@@ -390,20 +391,34 @@ impl Window {
             }
             let n = n_raw.normalize();
             let ndl = n.dot(light).max(0.0);
-            let s = if unlit {
-                1.0
-            } else if toon {
-                if ndl > 0.72 { 1.0 } else if ndl > 0.35 { 0.68 } else { 0.34 }
-            } else {
-                (ambient + diffuse * ndl).min(1.0)
-            };
             let base = vulkan3d::color_to_vec4(tri.color);
-            let col = [
-                (base[0] * s).min(1.0),
-                (base[1] * s).min(1.0),
-                (base[2] * s).min(1.0),
-                1.0,
-            ];
+            let col = if realistic {
+                let center = (wa + wb + wc) * (1.0 / 3.0);
+                let view_dir = (cam.eye - center).normalize();
+                let half = (light + view_dir).normalize();
+                let spec = n.dot(half).max(0.0).powf(24.0) * 0.65;
+                let diff = 0.18 + 0.74 * ndl;
+                [
+                    (base[0] * diff + spec).min(1.0),
+                    (base[1] * diff + spec).min(1.0),
+                    (base[2] * diff + spec * 1.05).min(1.0),
+                    1.0,
+                ]
+            } else {
+                let s = if unlit {
+                    1.0
+                } else if toon {
+                    if ndl > 0.72 { 1.0 } else if ndl > 0.35 { 0.68 } else { 0.34 }
+                } else {
+                    (ambient + diffuse * ndl).min(1.0)
+                };
+                [
+                    (base[0] * s).min(1.0),
+                    (base[1] * s).min(1.0),
+                    (base[2] * s).min(1.0),
+                    1.0,
+                ]
+            };
             for wp in [wa, wb, wc] {
                 let c = vp.transform_point4(wp);
                 // Convert OpenGL-style clip Y/+1/-1 Z to Vulkan clip Y-down [0, 1] Z
